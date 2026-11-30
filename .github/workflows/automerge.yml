@@ -97,7 +97,7 @@ jobs:
           body=$(printf '%s\n' \
             "Auto-merge is enabled, but the automation could not approve this PR." \
             "" \
-            "A repository owner must approve it, or the repository must allow GitHub Actions to approve pull requests, or a `DEPENDABOT_AUTOMERGE_TOKEN` secret with pull-request write access must be configured." \
+            "A repository owner must approve it, or the repository must allow GitHub Actions to approve pull requests, or a DEPENDABOT_AUTOMERGE_TOKEN secret with pull-request write access must be configured." \
             "" \
             "Auto-merge will only complete after the required checks pass.")
           gh pr comment "$PR_URL" --body "$body"
@@ -115,10 +115,10 @@ jobs:
           body=$(printf '%s\n' \
             "This Dependabot update is not auto-merged by policy." \
             "" \
-            "- dependency type: `$DEPENDENCY_TYPE`" \
-            "- update type: `$UPDATE_TYPE`" \
+            "- dependency type: $DEPENDENCY_TYPE" \
+            "- update type: $UPDATE_TYPE" \
             "" \
             "Review the changelog and release notes first. If code changes are needed, push them to this PR branch. If human judgement is needed, escalate to a repository owner and do not merge." \
             "" \
-            "Required checks: `Terraform Provider Unit Tests` and `generate`. Do not merge until both pass.")
+            "Required checks: Terraform Provider Unit Tests and generate. Do not merge until both pass.")
           gh pr comment "$PR_URL" --body "$body"
