@@ -1,28 +1,124 @@
 name: Dependabot auto-merge
-on: pull_request
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
 
 permissions:
   contents: write
   pull-requests: write
+
+concurrency:
+  group: dependabot-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   dependabot:
     runs-on: ubuntu-latest
     if: github.actor == 'dependabot[bot]'
     steps:
-      - name: Dependabot metadata
+      - name: Fetch Dependabot metadata
         id: metadata
-        uses: dependabot/fetch-metadata@v1
+        uses: dependabot/fetch-metadata@v3
         with:
-          github-token: "${{ secrets.GITHUB_TOKEN }}"
-      - name: Approve a PR
-        run: gh pr review --approve "$PR_URL"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Apply merge policy
+        id: policy
         env:
-          PR_URL: ${{github.event.pull_request.html_url}}
-          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
-      - name: Enable auto-merge for Dependabot PRs
-        if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
-        run: gh pr merge --auto --squash "$PR_URL"
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+          DEPENDENCY_TYPE: ${{ steps.metadata.outputs.dependency-type }}
+        run: |
+          set -euo pipefail
+          eligible=false
+          case "$DEPENDENCY_TYPE" in
+            direct:development)
+              case "$UPDATE_TYPE" in
+                version-update:semver-patch|version-update:semver-minor)
+                  eligible=true
+                  ;;
+              esac
+              ;;
+            direct:production|indirect)
+              case "$UPDATE_TYPE" in
+                version-update:semver-patch)
+                  eligible=true
+                  ;;
+              esac
+              ;;
+          esac
+          {
+            echo "eligible=$eligible"
+            echo "dependency_type=$DEPENDENCY_TYPE"
+            echo "update_type=$UPDATE_TYPE"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Enable auto-merge for eligible update
+        if: steps.policy.outputs.eligible == 'true'
         env:
-          PR_URL: ${{github.event.pull_request.html_url}}
-          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN || secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          set -euo pipefail
+          enabled=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')
+          if [ "$enabled" != "true" ]; then
+            gh pr merge --auto --squash "$PR_URL"
+          fi
+
+      - name: Approve eligible update
+        id: approve
+        if: steps.policy.outputs.eligible == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN || secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          set -euo pipefail
+          approved=$(gh pr view "$PR_URL" --json reviews --jq '[.reviews[] | select(.state == "APPROVED")] | length')
+          changes=$(gh pr view "$PR_URL" --json reviews --jq '[.reviews[] | select(.state == "CHANGES_REQUESTED")] | length')
+          if [ "$changes" -gt 0 ]; then
+            echo "Changes requested by a reviewer; not auto-approving."
+            exit 0
+          fi
+          if [ "$approved" -eq 0 ]; then
+            gh pr review --approve "$PR_URL"
+          else
+            echo "Already approved; no action needed."
+          fi
+
+      - name: Report approval failure
+        if: steps.approve.outcome == 'failure' && (github.event.action == 'opened' || github.event.action == 'reopened')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN || secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          set -euo pipefail
+          body=$(printf '%s\n' \
+            "Auto-merge is enabled, but the automation could not approve this PR." \
+            "" \
+            "A repository owner must approve it, or the repository must allow GitHub Actions to approve pull requests, or a `DEPENDABOT_AUTOMERGE_TOKEN` secret with pull-request write access must be configured." \
+            "" \
+            "Auto-merge will only complete after the required checks pass.")
+          gh pr comment "$PR_URL" --body "$body"
+
+      - name: Request changelog review for other updates
+        if: steps.policy.outputs.eligible != 'true' && (github.event.action == 'opened' || github.event.action == 'reopened')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_AUTOMERGE_TOKEN || secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          DEPENDENCY_TYPE: ${{ steps.policy.outputs.dependency_type }}
+          UPDATE_TYPE: ${{ steps.policy.outputs.update_type }}
+        run: |
+          set -euo pipefail
+          body=$(printf '%s\n' \
+            "This Dependabot update is not auto-merged by policy." \
+            "" \
+            "- dependency type: `$DEPENDENCY_TYPE`" \
+            "- update type: `$UPDATE_TYPE`" \
+            "" \
+            "Review the changelog and release notes first. If code changes are needed, push them to this PR branch. If human judgement is needed, escalate to a repository owner and do not merge." \
+            "" \
+            "Required checks: `Terraform Provider Unit Tests` and `generate`. Do not merge until both pass.")
+          gh pr comment "$PR_URL" --body "$body"
