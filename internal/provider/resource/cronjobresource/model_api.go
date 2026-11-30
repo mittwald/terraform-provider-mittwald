@@ -136,9 +136,11 @@ func (m *ResourceModel) ToUpdateRequest(ctx context.Context, d *diag.Diagnostics
 		body.Timeout = m.Timeout.ValueInt64Pointer()
 	}
 
-	if !m.Destination.Equal(current.Destination) || !m.AppID.Equal(current.AppID) || !m.Container.Equal(current.Container) {
-		body.Target = m.toUpdateRequestTarget(ctx, d)
-	}
+	// The API requires a destination on every update. Always send the target,
+	// even when it did not change; otherwise updates that only touch other
+	// fields (for example the interval) fail with "destination is required".
+	// See https://github.com/mittwald/terraform-provider-mittwald/issues/49.
+	body.Target = m.toUpdateRequestTarget(ctx, d)
 
 	return cronjobclientv2.UpdateCronjobRequest{
 		Body:      body,
