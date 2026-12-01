@@ -406,10 +406,10 @@ func TestUpdateScheduleRoundTrip(t *testing.T) {
 	g.Expect(req).NotTo(BeNil())
 	g.Expect(explicitClear).To(BeFalse())
 	g.Expect(req.StackID).To(Equal("stack-123"))
-	g.Expect(req.Body.UpdateSchedule).NotTo(BeNil())
-	g.Expect(req.Body.UpdateSchedule.Cron).To(Equal("0 3 * * *"))
-	g.Expect(req.Body.UpdateSchedule.Timezone).NotTo(BeNil())
-	g.Expect(*req.Body.UpdateSchedule.Timezone).To(Equal("Europe/Berlin"))
+	g.Expect(req.Body.XUpdateSchedule).NotTo(BeNil())
+	g.Expect(req.Body.XUpdateSchedule.Cron).To(Equal("0 3 * * *"))
+	g.Expect(req.Body.XUpdateSchedule.Timezone).NotTo(BeNil())
+	g.Expect(*req.Body.XUpdateSchedule.Timezone).To(Equal("Europe/Berlin"))
 }
 
 func TestUpdateScheduleRequestUnsetsWhenNull(t *testing.T) {
@@ -431,7 +431,7 @@ func TestUpdateScheduleRequestUnsetsWhenNull(t *testing.T) {
 	g.Expect(req).NotTo(BeNil())
 	g.Expect(explicitClear).To(BeTrue())
 	g.Expect(req.StackID).To(Equal("stack-123"))
-	g.Expect(req.Body.UpdateSchedule).To(BeNil())
+	g.Expect(req.Body.XUpdateSchedule).To(BeNil())
 }
 
 func TestUpdateScheduleRequestSkipsWhenUnknown(t *testing.T) {
