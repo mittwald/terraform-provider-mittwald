@@ -289,7 +289,11 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 	resp.Diagnostics.Append(req.State.Get(ctx, &currentData)...)
 
 	appClient := apiext.NewAppClient(r.client)
-	updaters := planData.ToUpdateUpdaters(ctx, resp.Diagnostics, &currentData, appClient)
+	updaters := planData.ToUpdateUpdaters(ctx, &resp.Diagnostics, &currentData, appClient)
+
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	try := providerutil.Try[any](&resp.Diagnostics, "error while updating app installation")
 	try.Do(appClient.UpdateAppinstallation(ctx, planData.ID.ValueString(), updaters...))

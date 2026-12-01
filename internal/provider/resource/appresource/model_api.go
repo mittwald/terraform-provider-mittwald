@@ -83,7 +83,7 @@ func (m *ResourceModel) ToCreateRequest(ctx context.Context, d *diag.Diagnostics
 	return
 }
 
-func (m *ResourceModel) ToUpdateUpdaters(ctx context.Context, d diag.Diagnostics, current *ResourceModel, appClient apiext.AppClient) []apiext.AppInstallationUpdater {
+func (m *ResourceModel) ToUpdateUpdaters(ctx context.Context, d *diag.Diagnostics, current *ResourceModel, appClient apiext.AppClient) []apiext.AppInstallationUpdater {
 	updaters := make([]apiext.AppInstallationUpdater, 0)
 
 	if !m.Description.Equal(current.Description) {
@@ -98,14 +98,73 @@ func (m *ResourceModel) ToUpdateUpdaters(ctx context.Context, d diag.Diagnostics
 		updaters = append(updaters, apiext.UpdateAppInstallationUpdatePolicy(appv2.AppUpdatePolicy(m.UpdatePolicy.ValueString())))
 	}
 
+	if !m.Version.Equal(current.Version) {
+		versionUpdater := providerutil.
+			Try[apiext.AppInstallationUpdater](d, "error while resolving the app version").
+			DoVal(m.appVersionUpdater(ctx, appClient))
+
+		if versionUpdater == nil {
+			return updaters
+		}
+
+		updaters = append(updaters, versionUpdater)
+	}
+
+	if !m.UserInputs.Equal(current.UserInputs) {
+		userInputs := make([]appv2.SavedUserInput, 0, len(m.UserInputs.Elements()))
+
+		for key, value := range m.UserInputs.Elements() {
+			s, ok := value.(types.String)
+			if !ok {
+				d.AddAttributeError(path.Root("user_inputs").AtMapKey(key), "invalid type", fmt.Sprintf("expected string, got %T", value))
+				return updaters
+			}
+
+			userInputs = append(userInputs, appv2.SavedUserInput{
+				Name:  key,
+				Value: s.ValueString(),
+			})
+		}
+
+		updaters = append(updaters, apiext.UpdateAppInstallationUserInputs(userInputs))
+	}
+
 	if !m.Dependencies.Equal(current.Dependencies) {
 		depUpdater := providerutil.
-			Try[apiext.AppInstallationUpdater](&d, "error while building dependency updaters").
+			Try[apiext.AppInstallationUpdater](d, "error while building dependency updaters").
 			DoVal(m.dependenciesToUpdater(ctx, appClient, &current.Dependencies))
+
+		if depUpdater == nil {
+			return updaters
+		}
+
 		updaters = append(updaters, depUpdater)
 	}
 
 	return updaters
+}
+
+// appVersionUpdater resolves the configured app version (an exact internal
+// version string, as on creation) to the app version ID the patch request
+// expects, and returns the updater applying the version change.
+func (m *ResourceModel) appVersionUpdater(ctx context.Context, appClient apiext.AppClient) (apiext.AppInstallationUpdater, error) {
+	appID, ok := apiext.AppNames[m.App.ValueString()]
+	if !ok {
+		return nil, fmt.Errorf("app %s not found", m.App.ValueString())
+	}
+
+	appVersions, _, err := appClient.ListAppversions(ctx, appclientv2.ListAppversionsRequest{AppID: appID})
+	if err != nil {
+		return nil, err
+	}
+
+	for _, appVersion := range *appVersions {
+		if appVersion.InternalVersion == m.Version.ValueString() {
+			return apiext.UpdateAppInstallationAppVersion(appVersion.Id), nil
+		}
+	}
+
+	return nil, fmt.Errorf("version %s not found for app %s", m.Version.ValueString(), m.App.ValueString())
 }
 
 func (m *ResourceModel) ToDeleteRequest() appclientv2.UninstallAppinstallationRequest {
