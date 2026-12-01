@@ -142,3 +142,9 @@ judgment calls, typically volatile/informational fields.
 | `mittwald_app` (data source) | `description` | `appv2.App` (GetApp) | Localized catalog text (`de`/`en`); language choice ambiguous, `name` identifies the app | 2026-11-01 |
 | `mittwald_ssh_user` | `detailed_public_keys` | `sshuserv2.SshUser` (GetSSHUser) | Derived per-key metadata (`algorithm`/`fingerprint`) alongside `public_keys`; per-key computed values would break set element diffing | 2026-11-01 |
 | `mittwald_virtualhost` | `sender_login_protection` | `ingressv2.Ingress` (GetIngress/ListIngresses) | No setter in the API client; only set on the project's root ingress (covers all sub-ingresses), so it doesn't fit a per-virtual-host resource. Revisit if a setter becomes available (see #521) | 2026-11-24 |
+| `mittwald_virtualhost` | `tls.is_created`, `tls.request_deadline` | `ingressv2.TlsAcme` (GetIngress) | Transient ACME certificate-creation state (volatile); only `acme` is a config knob | 2026-12-01 |
+| `mittwald_ai` | `keys`, `tokens`, `top_usages`, `next_token_reset` | `aihostingv2.CustomerPlan` (CustomerGetPlan) | Volatile usage metrics | 2026-12-01 |
+| `mittwald_ai` | `model_terms_approval_required`, `suspended` | `aihostingv2.CustomerPlan` (CustomerGetPlan) | Operational state flags; not settable via this client | 2026-12-01 |
+| `mittwald_ai` | `plan_id` | `aihostingv2.CustomerPlan` (CustomerGetPlan) | Opaque reference; `contract_id` is the identity key | 2026-12-01 |
+| `mittwald_ai` | `rate_limit` | `aihostingv2.CustomerPlan` (CustomerGetPlan) | Plan-derived; shared across all keys in the project | 2026-12-01 |
+| `mittwald_ai` | `customer_id` | `aihostingv2.CustomerPlan` (CustomerGetPlan) | Duplicates the top-level `customer_id` attribute | 2026-12-01 |
