@@ -37,3 +37,4 @@ website/vendor
 
 .claude/*
 !.claude/skills
+!.claude/settings.json
