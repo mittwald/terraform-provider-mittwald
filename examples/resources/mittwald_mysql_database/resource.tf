@@ -14,6 +14,7 @@ resource "mittwald_mysql_database" "foobar_database" {
   }
 
   user = {
+    description     = "Foo application user"
     access_level    = "full"
     password        = var.database_password
     external_access = false

@@ -29,6 +29,7 @@ resource "mittwald_mysql_database" "foobar_database" {
   }
 
   user = {
+    description     = "Foo application user"
     access_level    = "full"
     password        = var.database_password
     external_access = false
@@ -67,6 +68,7 @@ Required:
 
 Optional:
 
+- `description` (String) Description of the database user. If omitted, the value assigned by the platform is kept; set it to an empty string to clear it.
 - `password` (String, Sensitive, Deprecated) Password for the database user
 - `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password for the database user; this field is mutually exclusive with `password` and will be used instead of it. The password is not stored in the database, but only used to create the user. You can use the `mittwald_mysql_password` ephemeral resource to dynamically generate a valid password.
 - `password_wo_version` (Number) Version of the password for the database user; this is required when using `password_wo`.

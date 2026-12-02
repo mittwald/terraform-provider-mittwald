@@ -15,6 +15,7 @@ var charsetAttrs = map[string]attr.Type{
 var userAttrs = map[string]attr.Type{
 	"id":                  types.StringType,
 	"name":                types.StringType,
+	"description":         types.StringType,
 	"password":            types.StringType,
 	"password_wo":         types.StringType,
 	"password_wo_version": types.Int64Type,

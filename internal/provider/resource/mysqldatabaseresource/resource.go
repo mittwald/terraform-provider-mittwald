@@ -108,6 +108,15 @@ func (d *Resource) Schema(_ context.Context, _ resource.SchemaRequest, response 
 							stringplanmodifier.UseStateForUnknown(),
 						},
 					},
+					"description": schema.StringAttribute{
+						Optional: true,
+						Computed: true,
+						MarkdownDescription: "Description of the database user. If omitted, the value assigned by the " +
+							"platform is kept; set it to an empty string to clear it.",
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+					},
 					"password": schema.StringAttribute{
 						Optional:            true,
 						Sensitive:           true,
@@ -328,6 +337,11 @@ func (d *Resource) updateUser(ctx context.Context, planUser, stateUser *MySQLDat
 		accessLevel := databaseclientv2.UpdateMysqlUserRequestBodyAccessLevel(planUser.AccessLevel.ValueString())
 		body.AccessLevel = &accessLevel
 		body.ExternalAccess = planUser.ExternalAccess.ValueBoolPointer()
+		changed = true
+	}
+
+	if description := knownStringPointer(planUser.Description); description != nil && !planUser.Description.Equal(stateUser.Description) {
+		body.Description = description
 		changed = true
 	}
 
