@@ -71,7 +71,7 @@ esac
 if [ "$after" -gt "$before" ]; then
 	{
 		echo "Adding //nolint directives is not allowed in this repository."
-		echo "Fix the underlying lint finding instead (for gocognit: split the function into smaller helpers)."
+		echo "Fix the underlying lint finding instead."
 		echo "If you are convinced a directive is unavoidable, stop and ask the user to add it."
 	} >&2
 	exit 2

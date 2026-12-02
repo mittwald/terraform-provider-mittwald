@@ -52,8 +52,7 @@ added_nolint=$(grep -vF "$baseline" <<<"$added_nolint")
 if [ -n "$added_nolint" ]; then
 	{
 		echo "Your changes add //nolint directives, which is not allowed in this repository."
-		echo "Remove them and fix the underlying lint findings instead"
-		echo "(for gocognit: split the function into smaller helpers)."
+		echo "Remove them and fix the underlying lint findings instead."
 		echo "If you are convinced a directive is unavoidable, stop and ask the user to add it."
 		echo
 		echo "$added_nolint"
@@ -75,9 +74,8 @@ case $status in
 	;;
 1)
 	{
-		echo "golangci-lint reported issues. Fix all of them before finishing your work."
-		echo "Functions flagged by gocognit must be split into smaller helpers;"
-		echo "do not add new //nolint directives to silence the linter."
+		echo "golangci-lint reported issues. Fix all of them before finishing your work;"
+		echo "do not add //nolint directives to silence the linter."
 		echo
 		echo "$output"
 	} >&2
