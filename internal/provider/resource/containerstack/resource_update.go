@@ -25,7 +25,7 @@ import (
 // default stack is declared from then on; this way, the resource takes over the
 // default stack exclusively, removing all containers and volumes that it does
 // not manage.
-func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) { //nolint:gocognit // pre-existing; split up when touched
 	var planData, stateData ContainerStackModel
 
 	resp.Diagnostics.Append(req.State.Get(ctx, &stateData)...)

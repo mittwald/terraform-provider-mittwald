@@ -34,7 +34,7 @@ func (m *ContainerStackModel) ToDeletePatchRequest(ctx context.Context, d *diag.
 	return updateRequest
 }
 
-func (m *ContainerStackModel) ToUpdateRequest(ctx context.Context, current *ContainerStackModel, d *diag.Diagnostics) *containerclientv2.UpdateStackRequest {
+func (m *ContainerStackModel) ToUpdateRequest(ctx context.Context, current *ContainerStackModel, d *diag.Diagnostics) *containerclientv2.UpdateStackRequest { //nolint:gocognit // pre-existing; split up when touched
 	updateRequest := &containerclientv2.UpdateStackRequest{
 		StackID: m.ID.ValueString(),
 		Body: containerclientv2.UpdateStackRequestBody{

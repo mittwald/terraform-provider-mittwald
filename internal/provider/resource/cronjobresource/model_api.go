@@ -105,7 +105,7 @@ func (m *ResourceModel) ToCreateRequest(ctx context.Context, d *diag.Diagnostics
 	}
 }
 
-func (m *ResourceModel) ToUpdateRequest(ctx context.Context, d *diag.Diagnostics, current *ResourceModel) cronjobclientv2.UpdateCronjobRequest {
+func (m *ResourceModel) ToUpdateRequest(ctx context.Context, d *diag.Diagnostics, current *ResourceModel) cronjobclientv2.UpdateCronjobRequest { //nolint:gocognit // pre-existing; split up when touched
 	body := cronjobclientv2.UpdateCronjobRequestBody{}
 
 	if !m.Description.Equal(current.Description) && !m.Description.IsNull() {

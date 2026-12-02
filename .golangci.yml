@@ -6,6 +6,7 @@ linters:
     - durationcheck
     - errcheck
     - forcetypeassert
+    - gocognit
     - godot
     - govet
     - ineffassign
@@ -17,6 +18,12 @@ linters:
     - unconvert
     - unparam
     - unused
+  settings:
+    gocognit:
+      # Functions above this cognitive complexity should be split into
+      # smaller helpers. Existing offenders are exempted with
+      # `//nolint:gocognit` and should be refactored when touched.
+      min-complexity: 14
   exclusions:
     generated: lax
     presets:

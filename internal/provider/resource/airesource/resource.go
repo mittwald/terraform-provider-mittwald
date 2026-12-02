@@ -200,7 +200,7 @@ func (r *Resource) findContractByOrderID(ctx context.Context, customerID, orderI
 // contract is matched by the order ID of its base item, so this stays
 // unambiguous even when several plans are ordered for the same customer at
 // the same time.
-func (r *Resource) resolvePlanFromOrder(ctx context.Context, customerID, orderID string) (*contractv2.Contract, string, error) {
+func (r *Resource) resolvePlanFromOrder(ctx context.Context, customerID, orderID string) (*contractv2.Contract, string, error) { //nolint:gocognit // pre-existing; split up when touched
 	type resolved struct {
 		contract *contractv2.Contract
 		planID   string

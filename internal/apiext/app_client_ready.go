@@ -17,7 +17,7 @@ func strOrNil(s *string) any {
 	return *s
 }
 
-func (c *appClient) WaitUntilAppInstallationIsReady(ctx context.Context, appID string) error {
+func (c *appClient) WaitUntilAppInstallationIsReady(ctx context.Context, appID string) error { //nolint:gocognit // pre-existing; split up when touched
 	request := appclientv2.GetAppinstallationRequest{AppInstallationID: appID}
 
 	runner := func(ctx context.Context, req appclientv2.GetAppinstallationRequest, reqEditors ...func(req *http.Request) error) (*appv2.AppInstallation, *http.Response, error) {

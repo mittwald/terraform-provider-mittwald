@@ -69,7 +69,7 @@ func TestArticleSpecToTariffChangeSpec(t *testing.T) {
 // TestArticleSpecFromAttributes documents which article attributes select which
 // spec shape. The "hardware spec" case mirrors the attributes of the real
 // "Webhosting" (WH25-0007) article, which has no machine type at all.
-func TestArticleSpecFromAttributes(t *testing.T) {
+func TestArticleSpecFromAttributes(t *testing.T) { //nolint:gocognit // pre-existing; split up when touched
 	tests := []struct {
 		name        string
 		attributes  map[string]string

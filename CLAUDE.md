@@ -75,6 +75,9 @@ The provider supports these resources:
 - A resource and a data source with the same name (e.g. `mittwald_project`) should mirror each other: the data source should expose the same attributes as the resource and reuse the same model-mapping helpers. When you add or change attributes on a resource, check whether a same-named data source exists and keep it in sync (and vice versa).
 - Prefer looking up a single object by a server-resolvable identifier over listing and filtering client-side. Several mittwald endpoints (e.g. `GetProject`) accept both the full ID and the short ID and resolve either for you.
 - In Terraform models and validators, do not conflate unknown values with null values. Unknown values can be valid at plan time and must not be rejected as if they were unset.
+- Keep functions below the `gocognit` complexity limit configured in `.golangci.yml`. When a function trips it, split it into smaller helpers. Existing `//nolint:gocognit` directives mark functions that predate the rule; when you substantially change such a function, refactor it and drop the directive.
+- Never add `//nolint` directives; fix the underlying lint finding instead. If a directive seems unavoidable, ask the user to add it.
+- Agent hooks enforce both rules: edits adding `//nolint` directives to Go files are rejected (`.agents/hooks/no-nolint.sh`), and `golangci-lint` runs automatically when you finish your work (`.agents/hooks/golangci-lint.sh`). They are wired up for Claude Code in `.claude/settings.json` and for OpenCode in `.opencode/plugins/`.
 
 ### Adding a resource or data source
 

@@ -40,7 +40,7 @@ func PollRequest[TReq any, TRes any](ctx context.Context, o PollOpts, f func(con
 	}, req)
 }
 
-func Poll[TParam any, TRes any](ctx context.Context, o PollOpts, f func(context.Context, TParam) (TRes, error), param TParam) (TRes, error) {
+func Poll[TParam any, TRes any](ctx context.Context, o PollOpts, f func(context.Context, TParam) (TRes, error), param TParam) (TRes, error) { //nolint:gocognit // pre-existing; split up when touched
 	var null TRes
 
 	res := make(chan TRes)
