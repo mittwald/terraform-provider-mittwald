@@ -8,6 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/mittwald/api-client-go/mittwaldv2/generated/clients/databaseclientv2"
 	"github.com/mittwald/api-client-go/mittwaldv2/generated/schemas/databasev2"
+	"github.com/mittwald/terraform-provider-mittwald/internal/ptrutil"
 	"github.com/mittwald/terraform-provider-mittwald/internal/valueutil"
 )
 
@@ -40,6 +41,7 @@ func (m *ResourceModel) ToCreateRequest(ctx context.Context, d diag.Diagnostics,
 				Password:       actualPassword,
 				AccessLevel:    databasev2.CreateMySqlUserWithDatabaseAccessLevel(dataUser.AccessLevel.ValueString()),
 				ExternalAccess: &externalAccess,
+				Description:    valueutil.StringPtrOrNil(dataUser.Description),
 			},
 		},
 	}
@@ -107,6 +109,7 @@ func (m *MySQLDatabaseCharsetModel) FromAPIModel(apiCharset *databasev2.Characte
 func (m *MySQLDatabaseUserModel) FromAPIModel(apiUser *databasev2.MySqlUser) {
 	m.ID = types.StringValue(apiUser.Id)
 	m.Name = types.StringValue(apiUser.Name)
+	m.Description = types.StringValue(ptrutil.ValueOrZero(apiUser.Description))
 	m.AccessLevel = types.StringValue(string(apiUser.AccessLevel))
 	m.ExternalAccess = types.BoolValue(apiUser.ExternalAccess)
 }

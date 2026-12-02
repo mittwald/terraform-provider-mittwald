@@ -123,6 +123,41 @@ func TestAccMySQLDatabaseResourceCreatedWithExternalAccess(t *testing.T) {
 	})
 }
 
+func TestAccMySQLDatabaseResourceUserDescription(t *testing.T) {
+	var database databasev2.MySqlDatabase
+	var user databasev2.MySqlUser
+
+	serverID := config.StringVariable(os.Getenv("MITTWALD_ACCTEST_SERVER_ID"))
+	databasePassword := config.StringVariable(providertesting.TestRandomPassword(t))
+
+	step := func(userDesc string) resource.TestStep {
+		return resource.TestStep{
+			Config: testAccMySQLDatabaseResourceConfigWithUserDescription(userDesc),
+			ConfigVariables: map[string]config.Variable{
+				"server_id":         serverID,
+				"database_password": databasePassword,
+			},
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("mittwald_mysql_database.test", "user.description", userDesc),
+				testAccAssertMySQLDatabaseIsPresent(&database, &user),
+				testAccAssertMySQLUserDescriptionMatches(&user, userDesc),
+			),
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			providertesting.TestAccPreCheck(t)
+		},
+		ProtoV6ProviderFactories: providertesting.TestAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			step("Foo user"),
+			step("Bar user"),
+		},
+		CheckDestroy: testAccMySQLDatabaseResourceDestroyed,
+	})
+}
+
 func TestAccMySQLDatabaseResourceCreatedWithGeneratedPassword(t *testing.T) {
 	var database databasev2.MySqlDatabase
 	var user databasev2.MySqlUser
@@ -223,6 +258,42 @@ resource "mittwald_mysql_database" "test" {
 `, desc, accessLevel, externalAccess)
 }
 
+func testAccMySQLDatabaseResourceConfigWithUserDescription(userDesc string) string {
+	return fmt.Sprintf(`
+variable "server_id" {
+  type = string
+}
+
+variable "database_password" {
+  type = string
+  sensitive = true
+}
+
+resource "mittwald_project" "test" {
+	server_id = var.server_id
+	description = "terraform_mysqldatabase_test"
+}
+
+resource "mittwald_mysql_database" "test" {
+  project_id  = mittwald_project.test.id
+  version     = "8.0"
+  description = "Foobar"
+
+  character_settings = {
+    character_set = "utf8mb4"
+    collation     = "utf8mb4_general_ci"
+  }
+
+  user = {
+    description     = "%[1]s"
+    access_level    = "full"
+    password        = var.database_password
+    external_access = false
+  }
+}
+`, userDesc)
+}
+
 func testAccMySQLDatabaseResourceConfigWithGeneratedPassword(desc string) string {
 	return fmt.Sprintf(`
 variable "server_id" {
@@ -312,6 +383,16 @@ func testAccAssertMySQLDatabaseDescriptionMatches(database *databasev2.MySqlData
 	return func(s *terraform.State) error {
 		if database.Description != desc {
 			return fmt.Errorf("expected database description to be '%s', got %s", desc, database.Description)
+		}
+
+		return nil
+	}
+}
+
+func testAccAssertMySQLUserDescriptionMatches(user *databasev2.MySqlUser, desc string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		if user.Description == nil || *user.Description != desc {
+			return fmt.Errorf("expected database user description to be '%s', got %v", desc, user.Description)
 		}
 
 		return nil
