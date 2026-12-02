@@ -3,6 +3,7 @@ package mysqldatabaseresource
 import (
 	"context"
 	"fmt"
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -16,6 +17,7 @@ import (
 	mittwaldv2 "github.com/mittwald/api-client-go/mittwaldv2/generated/clients"
 	"github.com/mittwald/api-client-go/mittwaldv2/generated/clients/databaseclientv2"
 	"github.com/mittwald/api-client-go/mittwaldv2/generated/schemas/databasev2"
+	"github.com/mittwald/terraform-provider-mittwald/internal/apiext"
 	"github.com/mittwald/terraform-provider-mittwald/internal/apiutils"
 	"github.com/mittwald/terraform-provider-mittwald/internal/provider/providerutil"
 	"github.com/mittwald/terraform-provider-mittwald/internal/provider/resource/common"
@@ -39,7 +41,7 @@ func (d *Resource) Metadata(_ context.Context, request resource.MetadataRequest,
 	response.TypeName = request.ProviderTypeName + "_mysql_database"
 }
 
-func (d *Resource) Schema(_ context.Context, _ resource.SchemaRequest, response *resource.SchemaResponse) {
+func (d *Resource) Schema(ctx context.Context, _ resource.SchemaRequest, response *resource.SchemaResponse) {
 	builder := common.AttributeBuilderFor("database")
 	response.Schema = schema.Schema{
 		MarkdownDescription: "Models a MySQL database on the mittwald plattform",
@@ -47,11 +49,9 @@ func (d *Resource) Schema(_ context.Context, _ resource.SchemaRequest, response 
 		Attributes: map[string]schema.Attribute{
 			"id": builder.Id(),
 			"version": schema.StringAttribute{
-				Required:            true,
-				MarkdownDescription: "Version of the database, e.g. `5.7`",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
-				},
+				Required: true,
+				MarkdownDescription: "Version of the database, e.g. `5.7`. Changing this attribute upgrades the " +
+					"database in place; the provider waits until the database is ready again.",
 			},
 			"name": schema.StringAttribute{
 				Computed:            true,
@@ -147,6 +147,16 @@ func (d *Resource) Schema(_ context.Context, _ resource.SchemaRequest, response 
 					},
 				},
 			},
+		},
+
+		Blocks: map[string]schema.Block{
+			"timeouts": timeouts.Block(ctx, timeouts.Opts{
+				Update: true,
+				UpdateDescription: "Time to wait for an update of the database to complete, including waiting " +
+					"for the database to become ready again after an in-place version upgrade. Defaults to " +
+					"30 minutes; this is only an upper bound, and the update returns as soon as the database " +
+					"is ready.",
+			}),
 		},
 	}
 }
@@ -264,17 +274,25 @@ func (d *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("user").AtName("password_wo"), &password)...)
 
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	d.updateDatabase(ctx, &planData, &stateData, &planCharset, &stateCharset, resp)
-	d.updateUser(ctx, &planUser, &stateUser, password, resp)
+	updateTimeout, diags := planData.Timeouts.Update(ctx, DefaultUpdateTimeout)
+	resp.Diagnostics.Append(diags...)
 
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
+	updateCtx, cancel := context.WithTimeout(ctx, updateTimeout)
+	defer cancel()
+
+	d.updateDatabase(updateCtx, &planData, &stateData, &planCharset, &stateCharset, resp)
+	d.updateUser(updateCtx, &planUser, &stateUser, password, resp)
+
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// The read-back deliberately uses the parent context, so that an exhausted
+	// update timeout does not also fail the read and leave a stale state behind.
 	resp.Diagnostics.Append(d.read(ctx, &planData)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &planData)...)
 }
@@ -307,16 +325,39 @@ func (d *Resource) updateDatabase(ctx context.Context, planData, stateData *Reso
 		changed = true
 	}
 
+	if !planData.Version.Equal(stateData.Version) {
+		body.Version = planData.Version.ValueStringPointer()
+		changed = true
+	}
+
 	if !changed {
 		return
 	}
 
+	client := apiext.NewDatabaseClient(d.client)
+
 	providerutil.
 		Try[any](&resp.Diagnostics, "error while updating database").
-		DoResp(d.client.Database().PatchMysqlDatabase(ctx, databaseclientv2.PatchMysqlDatabaseRequest{
+		DoResp(client.PatchMysqlDatabase(ctx, databaseclientv2.PatchMysqlDatabaseRequest{
 			MysqlDatabaseID: planData.ID.ValueString(),
 			Body:            body,
 		}))
+
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// A version change is applied asynchronously; the database transitions
+	// through intermediate states (like "migrating") until it is ready again.
+	providerutil.AppendWaitError(
+		&resp.Diagnostics,
+		client.WaitUntilMysqlDatabaseIsReady(ctx, planData.ID.ValueString(), planData.Version.ValueString()),
+		"MySQL database did not become ready in time",
+		"The MySQL database "+planData.ID.ValueString()+" did not become ready in time. The update may still be "+
+			"in progress; its result will be picked up by the next `terraform plan` or `terraform apply`.\n\n"+
+			updateTimeoutHint,
+		"error while waiting for database to become ready",
+	)
 }
 
 // updateUser sends all changed database user attributes in a single UpdateMysqlUser request.

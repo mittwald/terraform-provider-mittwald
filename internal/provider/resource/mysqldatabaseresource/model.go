@@ -1,6 +1,9 @@
 package mysqldatabaseresource
 
-import "github.com/hashicorp/terraform-plugin-framework/types"
+import (
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+)
 
 // ResourceModel describes the resource data model.
 type ResourceModel struct {
@@ -14,6 +17,8 @@ type ResourceModel struct {
 
 	CharacterSettings types.Object `tfsdk:"character_settings"`
 	User              types.Object `tfsdk:"user"`
+
+	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
 type MySQLDatabaseUserModel struct {
