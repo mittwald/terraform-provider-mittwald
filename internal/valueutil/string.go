@@ -20,6 +20,16 @@ func StringPtrOrNull[T ~string](s *T) types.String {
 	return types.StringValue(string(*s))
 }
 
+// StringPtrOrNil returns a pointer to the string value, or nil if the value is
+// null or not yet known (e.g. an unset Optional+Computed attribute on create).
+func StringPtrOrNil(v types.String) *string {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+
+	return v.ValueStringPointer()
+}
+
 func StringerOrNull(s fmt.Stringer) types.String {
 	if isReallyNil(s) {
 		return types.StringNull()

@@ -19,6 +19,7 @@ import (
 	"github.com/mittwald/terraform-provider-mittwald/internal/apiutils"
 	"github.com/mittwald/terraform-provider-mittwald/internal/provider/providerutil"
 	"github.com/mittwald/terraform-provider-mittwald/internal/provider/resource/common"
+	"github.com/mittwald/terraform-provider-mittwald/internal/valueutil"
 	"time"
 )
 
@@ -340,7 +341,7 @@ func (d *Resource) updateUser(ctx context.Context, planUser, stateUser *MySQLDat
 		changed = true
 	}
 
-	if description := knownStringPointer(planUser.Description); description != nil && !planUser.Description.Equal(stateUser.Description) {
+	if description := valueutil.StringPtrOrNil(planUser.Description); description != nil && !planUser.Description.Equal(stateUser.Description) {
 		body.Description = description
 		changed = true
 	}
