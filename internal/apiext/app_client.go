@@ -71,6 +71,18 @@ func UpdateAppInstallationDescription(description string) AppInstallationUpdater
 	})
 }
 
+func UpdateAppInstallationAppVersion(appVersionID string) AppInstallationUpdater {
+	return AppInstallationUpdaterFunc(func(b *appclientv2.PatchAppinstallationRequestBody) {
+		b.AppVersionId = &appVersionID
+	})
+}
+
+func UpdateAppInstallationUserInputs(userInputs []appv2.SavedUserInput) AppInstallationUpdater {
+	return AppInstallationUpdaterFunc(func(b *appclientv2.PatchAppinstallationRequestBody) {
+		b.UserInputs = userInputs
+	})
+}
+
 func UpdateAppInstallationSystemSoftware(systemSoftwareID, systemSoftwareVersionID string, updatePolicy appv2.SystemSoftwareUpdatePolicy) AppInstallationUpdater {
 	return AppInstallationUpdaterFunc(func(b *appclientv2.PatchAppinstallationRequestBody) {
 		if b.SystemSoftware == nil {
