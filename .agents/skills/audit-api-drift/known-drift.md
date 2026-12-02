@@ -148,3 +148,5 @@ judgment calls, typically volatile/informational fields.
 | `mittwald_ai` | `plan_id` | `aihostingv2.CustomerPlan` (CustomerGetPlan) | Opaque reference; `contract_id` is the identity key | 2026-12-01 |
 | `mittwald_ai` | `rate_limit` | `aihostingv2.CustomerPlan` (CustomerGetPlan) | Plan-derived; shared across all keys in the project | 2026-12-01 |
 | `mittwald_ai` | `customer_id` | `aihostingv2.CustomerPlan` (CustomerGetPlan) | Duplicates the top-level `customer_id` attribute | 2026-12-01 |
+| `mittwald_server` | `promotion_code`, `recommendation_code` | `orderv2.ServerOrder` (CreateOrder) | One-shot marketing/referral codes, only meaningful at order time and never read back; not durable configuration (see #532) | 2026-12-02 |
+| `mittwald_project` | `promotion_code`, `recommendation_code` | `orderv2.ProjectHostingOrder` (CreateOrder) | One-shot marketing/referral codes, only meaningful at order time and never read back; not durable configuration (see #532) | 2026-12-02 |
