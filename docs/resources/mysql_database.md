@@ -49,6 +49,7 @@ resource "mittwald_mysql_database" "foobar_database" {
 ### Optional
 
 - `character_settings` (Attributes) (see [below for nested schema](#nestedatt--character_settings))
+- `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 
 ### Read-Only
 
@@ -84,3 +85,11 @@ Optional:
 
 - `character_set` (String) Character set of the database, e.g. `utf8mb4`
 - `collation` (String) Collation of the database, e.g. `utf8mb4_general_ci`
+
+
+<a id="nestedblock--timeouts"></a>
+### Nested Schema for `timeouts`
+
+Optional:
+
+- `update` (String) Time to wait for an update of the database to complete, including waiting for the database to become ready again after an in-place version upgrade. Defaults to 30 minutes; this is only an upper bound, and the update returns as soon as the database is ready.

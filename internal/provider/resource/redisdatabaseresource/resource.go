@@ -2,6 +2,7 @@ package redisdatabaseresource
 
 import (
 	"context"
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -37,7 +38,7 @@ func (r *Resource) Metadata(_ context.Context, req resource.MetadataRequest, res
 	resp.TypeName = req.ProviderTypeName + "_redis_database"
 }
 
-func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *Resource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	builder := common.AttributeBuilderFor("redis_database")
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Models a Redis database on the mittwald plattform",
@@ -94,6 +95,16 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 					},
 				},
 			},
+		},
+
+		Blocks: map[string]schema.Block{
+			"timeouts": timeouts.Block(ctx, timeouts.Opts{
+				Update: true,
+				UpdateDescription: "Time to wait for an update of the database to complete, including waiting " +
+					"for the database to become ready again after an in-place version upgrade or configuration " +
+					"change. Defaults to 30 minutes; this is only an upper bound, and the update returns as soon " +
+					"as the database is ready.",
+			}),
 		},
 	}
 }
@@ -170,11 +181,17 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &dataPlan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &dataState)...)
 
+	updateTimeout, diags := dataPlan.Timeouts.Update(ctx, DefaultUpdateTimeout)
+	resp.Diagnostics.Append(diags...)
+
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	r.updateDatabase(ctx, &dataPlan, &dataState, &resp.Diagnostics)
+	updateCtx, cancel := context.WithTimeout(ctx, updateTimeout)
+	defer cancel()
+
+	r.updateDatabase(updateCtx, &dataPlan, &dataState, &resp.Diagnostics)
 
 	if resp.Diagnostics.HasError() {
 		return
@@ -204,9 +221,15 @@ func (r *Resource) updateDatabase(ctx context.Context, dataPlan, dataState *Reso
 
 	// A version change is applied asynchronously; the database transitions
 	// through intermediate states (like "migrating") until it is ready again.
-	if err := client.WaitUntilRedisDatabaseIsReady(ctx, dataPlan.ID.ValueString(), dataPlan.Version.ValueString()); err != nil {
-		diags.AddError("error while waiting for database to become ready", err.Error())
-	}
+	providerutil.AppendWaitError(
+		diags,
+		client.WaitUntilRedisDatabaseIsReady(ctx, dataPlan.ID.ValueString(), dataPlan.Version.ValueString()),
+		"Redis database did not become ready in time",
+		"The Redis database "+dataPlan.ID.ValueString()+" did not become ready in time. The update may still be "+
+			"in progress; its result will be picked up by the next `terraform plan` or `terraform apply`.\n\n"+
+			updateTimeoutHint,
+		"error while waiting for database to become ready",
+	)
 }
 
 func (r *Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

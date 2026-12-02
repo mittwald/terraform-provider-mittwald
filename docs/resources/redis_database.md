@@ -38,6 +38,7 @@ resource "mittwald_redis_database" "foobar_database" {
 ### Optional
 
 - `configuration` (Attributes) (see [below for nested schema](#nestedatt--configuration))
+- `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 
 ### Read-Only
 
@@ -55,3 +56,11 @@ Optional:
 - `max_memory_mb` (Number) The database's maximum memory in MiB
 - `max_memory_policy` (String) The database's key eviction policy. See the Redis documentation on key evictions for more information.
 - `persistent` (Boolean) Enable persistent storage for this database
+
+
+<a id="nestedblock--timeouts"></a>
+### Nested Schema for `timeouts`
+
+Optional:
+
+- `update` (String) Time to wait for an update of the database to complete, including waiting for the database to become ready again after an in-place version upgrade or configuration change. Defaults to 30 minutes; this is only an upper bound, and the update returns as soon as the database is ready.

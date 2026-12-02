@@ -1,6 +1,9 @@
 package redisdatabaseresource
 
-import "github.com/hashicorp/terraform-plugin-framework/types"
+import (
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+)
 
 // ResourceModel describes the resource data model.
 type ResourceModel struct {
@@ -13,6 +16,8 @@ type ResourceModel struct {
 	Port        types.Int64  `tfsdk:"port"`
 
 	Configuration types.Object `tfsdk:"configuration"`
+
+	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
 type RedisConfigurationModel struct {
