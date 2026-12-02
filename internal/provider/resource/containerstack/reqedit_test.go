@@ -23,8 +23,8 @@ func TestWithExplicitNullFieldOnEmptyBody(t *testing.T) {
 
 	var decoded map[string]json.RawMessage
 	g.Expect(json.Unmarshal(body, &decoded)).To(Succeed())
-	g.Expect(decoded).To(HaveKey("updateSchedule"))
-	g.Expect(string(decoded["updateSchedule"])).To(Equal("null"))
+	g.Expect(decoded).To(HaveKey("x-update-schedule"))
+	g.Expect(string(decoded["x-update-schedule"])).To(Equal("null"))
 	g.Expect(req.ContentLength).To(Equal(int64(len(body))))
 }
 
@@ -42,7 +42,7 @@ func TestWithExplicitNullFieldPreservesOtherFields(t *testing.T) {
 
 	var decoded map[string]json.RawMessage
 	g.Expect(json.Unmarshal(body, &decoded)).To(Succeed())
-	g.Expect(string(decoded["updateSchedule"])).To(Equal("null"))
+	g.Expect(string(decoded["x-update-schedule"])).To(Equal("null"))
 	g.Expect(string(decoded["description"])).To(Equal(`"my stack"`))
 	g.Expect(decoded).To(HaveKey("services"))
 }

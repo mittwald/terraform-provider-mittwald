@@ -8,7 +8,7 @@ import (
 )
 
 // withExplicitNullUpdateSchedule rewrites a JSON request body so that
-// "updateSchedule" is serialized as an explicit `null`, rather than omitted.
+// "x-update-schedule" is serialized as an explicit `null`, rather than omitted.
 //
 // This is needed because the generated api-client-go request types use
 // `*T` with `json:"...,omitempty"` for nullable fields: a nil pointer
@@ -27,7 +27,7 @@ func withExplicitNullUpdateSchedule(req *http.Request) error {
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return err
 	}
-	fields["updateSchedule"] = json.RawMessage("null")
+	fields["x-update-schedule"] = json.RawMessage("null")
 
 	patched, err := json.Marshal(fields)
 	if err != nil {

@@ -152,11 +152,11 @@ func (m *ContainerStackModel) ToDeclareRequest(ctx context.Context, d *diag.Diag
 //
 // When ok is true and schedule is nil, the model is explicitly null: the
 // caller must clear the existing schedule. Because UpdateStackRequestBody's
-// UpdateSchedule field is `*T` with `omitempty`, a nil pointer marshals to
-// an *omitted* key (meaning "leave unchanged"), not JSON `null` (meaning
+// XUpdateSchedule field is `*T` with `omitempty`, a nil pointer marshals to an
+// *omitted* key (meaning "leave unchanged"), not JSON `null` (meaning
 // "clear"). explicitClear signals that the caller needs to force a literal
 // `null` onto the wire, via withExplicitNullUpdateSchedule.
-func (m *ContainerStackModel) resolveUpdateSchedule(ctx context.Context, d *diag.Diagnostics) (schedule *containerclientv2.UpdateStackRequestBodyUpdateSchedule, explicitClear bool, ok bool) {
+func (m *ContainerStackModel) resolveUpdateSchedule(ctx context.Context, d *diag.Diagnostics) (schedule *containerclientv2.UpdateStackRequestBodyXUpdateSchedule, explicitClear bool, ok bool) {
 	if m.UpdateSchedule.IsUnknown() {
 		return nil, false, false
 	}
@@ -178,7 +178,7 @@ func (m *ContainerStackModel) resolveUpdateSchedule(ctx context.Context, d *diag
 		return nil, false, false
 	}
 
-	schedule = &containerclientv2.UpdateStackRequestBodyUpdateSchedule{
+	schedule = &containerclientv2.UpdateStackRequestBodyXUpdateSchedule{
 		Cron: scheduleModel.Cron.ValueString(),
 	}
 
@@ -207,7 +207,7 @@ func (m *ContainerStackModel) ToUpdateScheduleRequest(ctx context.Context, d *di
 	req := &containerclientv2.UpdateStackRequest{
 		StackID: m.ID.ValueString(),
 		Body: containerclientv2.UpdateStackRequestBody{
-			UpdateSchedule: schedule,
+			XUpdateSchedule: schedule,
 		},
 	}
 
@@ -230,7 +230,7 @@ func (m *ContainerStackModel) applyStackSettings(ctx context.Context, current *C
 	if !m.UpdateSchedule.IsUnknown() && (current == nil || !m.UpdateSchedule.Equal(current.UpdateSchedule)) {
 		schedule, explicitClear, ok := m.resolveUpdateSchedule(ctx, d)
 		if ok {
-			body.UpdateSchedule = schedule
+			body.XUpdateSchedule = schedule
 			changed = true
 
 			if explicitClear {
