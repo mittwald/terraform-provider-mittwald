@@ -65,16 +65,7 @@ func (m *ResourceModel) ToCreateRequest(ctx context.Context, d *diag.Diagnostics
 		}
 	}
 
-	for key, value := range m.UserInputs.Elements() {
-		if s, ok := value.(types.String); ok {
-			b.UserInputs = append(b.UserInputs, appv2.SavedUserInput{
-				Name:  key,
-				Value: s.ValueString(),
-			})
-		} else {
-			d.AddAttributeError(path.Root("user_inputs").AtMapKey(key), "invalid type", fmt.Sprintf("expected string, got %T", value))
-		}
-	}
+	b.UserInputs = m.userInputsToSavedUserInputs(d)
 
 	b.SystemSoftware = providerutil.
 		Try[map[string]appv2.DesiredSystemSoftware](d, "error while building system software").
@@ -86,62 +77,67 @@ func (m *ResourceModel) ToCreateRequest(ctx context.Context, d *diag.Diagnostics
 func (m *ResourceModel) ToUpdateUpdaters(ctx context.Context, d *diag.Diagnostics, current *ResourceModel, appClient apiext.AppClient) []apiext.AppInstallationUpdater {
 	updaters := make([]apiext.AppInstallationUpdater, 0)
 
+	// add skips nil updaters, which the resolving helpers below return on
+	// error (the error itself is recorded in d, and the caller checks it
+	// before sending the patch).
+	add := func(u apiext.AppInstallationUpdater) {
+		if u != nil {
+			updaters = append(updaters, u)
+		}
+	}
+
 	if !m.Description.Equal(current.Description) {
-		updaters = append(updaters, apiext.UpdateAppInstallationDescription(m.Description.ValueString()))
+		add(apiext.UpdateAppInstallationDescription(m.Description.ValueString()))
 	}
 
 	if !m.DocumentRoot.Equal(current.DocumentRoot) {
-		updaters = append(updaters, apiext.UpdateAppInstallationDocumentRoot(m.DocumentRoot.ValueString()))
+		add(apiext.UpdateAppInstallationDocumentRoot(m.DocumentRoot.ValueString()))
 	}
 
 	if !m.UpdatePolicy.Equal(current.UpdatePolicy) {
-		updaters = append(updaters, apiext.UpdateAppInstallationUpdatePolicy(appv2.AppUpdatePolicy(m.UpdatePolicy.ValueString())))
+		add(apiext.UpdateAppInstallationUpdatePolicy(appv2.AppUpdatePolicy(m.UpdatePolicy.ValueString())))
 	}
 
 	if !m.Version.Equal(current.Version) {
-		versionUpdater := providerutil.
+		add(providerutil.
 			Try[apiext.AppInstallationUpdater](d, "error while resolving the app version").
-			DoVal(m.appVersionUpdater(ctx, appClient))
-
-		if versionUpdater == nil {
-			return updaters
-		}
-
-		updaters = append(updaters, versionUpdater)
+			DoVal(m.appVersionUpdater(ctx, appClient)))
 	}
 
 	if !m.UserInputs.Equal(current.UserInputs) {
-		userInputs := make([]appv2.SavedUserInput, 0, len(m.UserInputs.Elements()))
-
-		for key, value := range m.UserInputs.Elements() {
-			s, ok := value.(types.String)
-			if !ok {
-				d.AddAttributeError(path.Root("user_inputs").AtMapKey(key), "invalid type", fmt.Sprintf("expected string, got %T", value))
-				return updaters
-			}
-
-			userInputs = append(userInputs, appv2.SavedUserInput{
-				Name:  key,
-				Value: s.ValueString(),
-			})
-		}
-
-		updaters = append(updaters, apiext.UpdateAppInstallationUserInputs(userInputs))
+		add(apiext.UpdateAppInstallationUserInputs(m.userInputsToSavedUserInputs(d)))
 	}
 
 	if !m.Dependencies.Equal(current.Dependencies) {
-		depUpdater := providerutil.
+		add(providerutil.
 			Try[apiext.AppInstallationUpdater](d, "error while building dependency updaters").
-			DoVal(m.dependenciesToUpdater(ctx, appClient, &current.Dependencies))
-
-		if depUpdater == nil {
-			return updaters
-		}
-
-		updaters = append(updaters, depUpdater)
+			DoVal(m.dependenciesToUpdater(ctx, appClient, &current.Dependencies)))
 	}
 
 	return updaters
+}
+
+// userInputsToSavedUserInputs converts the configured user inputs into the
+// list format that both the app installation request and the patch request
+// expect. Elements of an unexpected type are reported as attribute errors and
+// skipped.
+func (m *ResourceModel) userInputsToSavedUserInputs(d *diag.Diagnostics) []appv2.SavedUserInput {
+	var userInputs []appv2.SavedUserInput
+
+	for key, value := range m.UserInputs.Elements() {
+		s, ok := value.(types.String)
+		if !ok {
+			d.AddAttributeError(path.Root("user_inputs").AtMapKey(key), "invalid type", fmt.Sprintf("expected string, got %T", value))
+			continue
+		}
+
+		userInputs = append(userInputs, appv2.SavedUserInput{
+			Name:  key,
+			Value: s.ValueString(),
+		})
+	}
+
+	return userInputs
 }
 
 // appVersionUpdater resolves the configured app version (an exact internal
