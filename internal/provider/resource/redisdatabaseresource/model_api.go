@@ -45,22 +45,32 @@ func (m *ResourceModel) mapConfiguration(ctx context.Context, d *diag.Diagnostic
 	}
 }
 
-func (m *ResourceModel) ToUpdateDescriptionRequest() databaseclientv2.PatchRedisDatabaseRequest {
-	return databaseclientv2.PatchRedisDatabaseRequest{
-		RedisDatabaseID: m.ID.ValueString(),
-		Body: databaseclientv2.PatchRedisDatabaseRequestBody{
-			Description: m.Description.ValueStringPointer(),
-		},
-	}
-}
+// ToPatchRequest builds a single PatchRedisDatabase request containing all
+// attributes that differ between the planned model and the current state. The
+// second return value reports whether any attribute changed at all.
+func (m *ResourceModel) ToPatchRequest(ctx context.Context, state *ResourceModel, d *diag.Diagnostics) (databaseclientv2.PatchRedisDatabaseRequest, bool) {
+	body := databaseclientv2.PatchRedisDatabaseRequestBody{}
+	changed := false
 
-func (m *ResourceModel) ToUpdateConfigurationRequest(ctx context.Context, d *diag.Diagnostics) databaseclientv2.PatchRedisDatabaseRequest {
+	if !m.Description.Equal(state.Description) {
+		body.Description = m.Description.ValueStringPointer()
+		changed = true
+	}
+
+	if !m.Configuration.Equal(state.Configuration) {
+		body.Configuration = m.mapConfiguration(ctx, d)
+		changed = true
+	}
+
+	if !m.Version.Equal(state.Version) {
+		body.Version = m.Version.ValueStringPointer()
+		changed = true
+	}
+
 	return databaseclientv2.PatchRedisDatabaseRequest{
 		RedisDatabaseID: m.ID.ValueString(),
-		Body: databaseclientv2.PatchRedisDatabaseRequestBody{
-			Configuration: m.mapConfiguration(ctx, d),
-		},
-	}
+		Body:            body,
+	}, changed
 }
 
 func (m *ResourceModel) ToDeleteRequest() databaseclientv2.DeleteRedisDatabaseRequest {

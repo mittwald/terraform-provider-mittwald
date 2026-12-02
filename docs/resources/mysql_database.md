@@ -44,7 +44,7 @@ resource "mittwald_mysql_database" "foobar_database" {
 - `description` (String) Description for your database
 - `project_id` (String) The ID of the project the database belongs to. Must be a full UUID (not a short ID like p-XXXXXX).
 - `user` (Attributes) (see [below for nested schema](#nestedatt--user))
-- `version` (String) Version of the database, e.g. `5.7`
+- `version` (String) Version of the database, e.g. `5.7`. Changing this attribute upgrades the database in place; the provider waits until the database is ready again.
 
 ### Optional
 

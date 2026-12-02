@@ -16,6 +16,7 @@ import (
 	mittwaldv2 "github.com/mittwald/api-client-go/mittwaldv2/generated/clients"
 	"github.com/mittwald/api-client-go/mittwaldv2/generated/clients/databaseclientv2"
 	"github.com/mittwald/api-client-go/mittwaldv2/generated/schemas/databasev2"
+	"github.com/mittwald/terraform-provider-mittwald/internal/apiext"
 	"github.com/mittwald/terraform-provider-mittwald/internal/apiutils"
 	"github.com/mittwald/terraform-provider-mittwald/internal/provider/providerutil"
 	"github.com/mittwald/terraform-provider-mittwald/internal/provider/resource/common"
@@ -46,11 +47,9 @@ func (d *Resource) Schema(_ context.Context, _ resource.SchemaRequest, response 
 		Attributes: map[string]schema.Attribute{
 			"id": builder.Id(),
 			"version": schema.StringAttribute{
-				Required:            true,
-				MarkdownDescription: "Version of the database, e.g. `5.7`",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
-				},
+				Required: true,
+				MarkdownDescription: "Version of the database, e.g. `5.7`. Changing this attribute upgrades the " +
+					"database in place; the provider waits until the database is ready again.",
 			},
 			"name": schema.StringAttribute{
 				Computed:            true,
@@ -297,16 +296,33 @@ func (d *Resource) updateDatabase(ctx context.Context, planData, stateData *Reso
 		changed = true
 	}
 
+	if !planData.Version.Equal(stateData.Version) {
+		body.Version = planData.Version.ValueStringPointer()
+		changed = true
+	}
+
 	if !changed {
 		return
 	}
 
+	client := apiext.NewDatabaseClient(d.client)
+
 	providerutil.
 		Try[any](&resp.Diagnostics, "error while updating database").
-		DoResp(d.client.Database().PatchMysqlDatabase(ctx, databaseclientv2.PatchMysqlDatabaseRequest{
+		DoResp(client.PatchMysqlDatabase(ctx, databaseclientv2.PatchMysqlDatabaseRequest{
 			MysqlDatabaseID: planData.ID.ValueString(),
 			Body:            body,
 		}))
+
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// A version change is applied asynchronously; the database transitions
+	// through intermediate states (like "migrating") until it is ready again.
+	if err := client.WaitUntilMysqlDatabaseIsReady(ctx, planData.ID.ValueString(), planData.Version.ValueString()); err != nil {
+		resp.Diagnostics.AddError("error while waiting for database to become ready", err.Error())
+	}
 }
 
 // updateUser sends all changed database user attributes in a single UpdateMysqlUser request.

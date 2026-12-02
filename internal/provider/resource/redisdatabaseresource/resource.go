@@ -13,6 +13,7 @@ import (
 	mittwaldv2 "github.com/mittwald/api-client-go/mittwaldv2/generated/clients"
 	"github.com/mittwald/api-client-go/mittwaldv2/generated/clients/databaseclientv2"
 	"github.com/mittwald/api-client-go/mittwaldv2/generated/schemas/databasev2"
+	"github.com/mittwald/terraform-provider-mittwald/internal/apiext"
 	"github.com/mittwald/terraform-provider-mittwald/internal/apiutils"
 	"github.com/mittwald/terraform-provider-mittwald/internal/provider/providerutil"
 	"github.com/mittwald/terraform-provider-mittwald/internal/provider/resource/common"
@@ -44,11 +45,9 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 		Attributes: map[string]schema.Attribute{
 			"id": builder.Id(),
 			"version": schema.StringAttribute{
-				Required:            true,
-				MarkdownDescription: "Version of the database, e.g. `7.0`",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
-				},
+				Required: true,
+				MarkdownDescription: "Version of the database, e.g. `7.0`. Changing this attribute upgrades the " +
+					"database in place; the provider waits until the database is ready again.",
 			},
 			"name": schema.StringAttribute{
 				Computed:            true,
@@ -175,19 +174,7 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 		return
 	}
 
-	if !dataPlan.Description.Equal(dataState.Description) {
-		updateReq := dataPlan.ToUpdateDescriptionRequest()
-		if _, err := r.client.Database().PatchRedisDatabase(ctx, updateReq); err != nil {
-			resp.Diagnostics.AddError("Error while updating database description", err.Error())
-		}
-	}
-
-	if !dataPlan.Configuration.Equal(dataState.Configuration) {
-		updateReq := dataPlan.ToUpdateConfigurationRequest(ctx, &resp.Diagnostics)
-		if _, err := r.client.Database().PatchRedisDatabase(ctx, updateReq); err != nil {
-			resp.Diagnostics.AddError("Error while updating database configuration", err.Error())
-		}
-	}
+	r.updateDatabase(ctx, &dataPlan, &dataState, &resp.Diagnostics)
 
 	if resp.Diagnostics.HasError() {
 		return
@@ -195,6 +182,31 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataPlan)...)
+}
+
+// updateDatabase sends all changed database attributes in a single
+// PatchRedisDatabase request and waits for the database to become ready again.
+func (r *Resource) updateDatabase(ctx context.Context, dataPlan, dataState *ResourceModel, diags *diag.Diagnostics) {
+	patchReq, changed := dataPlan.ToPatchRequest(ctx, dataState, diags)
+	if !changed || diags.HasError() {
+		return
+	}
+
+	client := apiext.NewDatabaseClient(r.client)
+
+	providerutil.
+		Try[any](diags, "error while updating database").
+		DoResp(client.PatchRedisDatabase(ctx, patchReq))
+
+	if diags.HasError() {
+		return
+	}
+
+	// A version change is applied asynchronously; the database transitions
+	// through intermediate states (like "migrating") until it is ready again.
+	if err := client.WaitUntilRedisDatabaseIsReady(ctx, dataPlan.ID.ValueString(), dataPlan.Version.ValueString()); err != nil {
+		diags.AddError("error while waiting for database to become ready", err.Error())
+	}
 }
 
 func (r *Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

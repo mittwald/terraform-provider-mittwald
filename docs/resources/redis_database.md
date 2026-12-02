@@ -33,7 +33,7 @@ resource "mittwald_redis_database" "foobar_database" {
 
 - `description` (String) Description for your redis_database
 - `project_id` (String) The ID of the project the redis_database belongs to. Must be a full UUID (not a short ID like p-XXXXXX).
-- `version` (String) Version of the database, e.g. `7.0`
+- `version` (String) Version of the database, e.g. `7.0`. Changing this attribute upgrades the database in place; the provider waits until the database is ready again.
 
 ### Optional
 
