@@ -50,10 +50,9 @@ Write)
 	after=$(jq -r '.tool_input.content // ""' <<<"$input" | count)
 	;;
 Patch)
-	patch=$(jq -r '.tool_input.patch_text // ""' <<<"$input")
-	if ! grep -qE '^\*\*\* (Add|Update) File: .*\.go$' <<<"$patch"; then
-		exit 0
-	fi
+	# Only look at the sections of the patch that change Go files.
+	patch=$(jq -r '.tool_input.patch_text // ""' <<<"$input" |
+		awk '/^\*\*\* (Add|Update|Delete) File: / { go = ($0 ~ /\.go$/); next } go')
 	before=$(grep -E '^-' <<<"$patch" | count)
 	after=$(grep -E '^\+' <<<"$patch" | count)
 	file="(patch)"
