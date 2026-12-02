@@ -1,3 +1,18 @@
+# [1.15.0](https://github.com/mittwald/terraform-provider-mittwald/compare/v1.14.1...v1.15.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **app:** send version and user_inputs in the app installation patch on update ([#533](https://github.com/mittwald/terraform-provider-mittwald/issues/533)) ([5671937](https://github.com/mittwald/terraform-provider-mittwald/commit/5671937c78174b1ca8c27653e515f050b36cb8c1))
+* **container_stack:** use x-update-schedule instead of the deprecated updateSchedule request field ([#536](https://github.com/mittwald/terraform-provider-mittwald/issues/536)) ([7ca7a0d](https://github.com/mittwald/terraform-provider-mittwald/commit/7ca7a0d78be92090e8057f9b5bf5b70d8277a46a))
+* **cronjob:** always send target on update ([#531](https://github.com/mittwald/terraform-provider-mittwald/issues/531)) ([5d5c65f](https://github.com/mittwald/terraform-provider-mittwald/commit/5d5c65fc1875c83de3999dad4949e91f9bbd2108))
+
+
+### Features
+
+* **database:** upgrade MySQL and Redis database versions in place ([#540](https://github.com/mittwald/terraform-provider-mittwald/issues/540)) ([fac42a8](https://github.com/mittwald/terraform-provider-mittwald/commit/fac42a87c8ebf71829e866e9a77c21fb21629276)), closes [#535](https://github.com/mittwald/terraform-provider-mittwald/issues/535)
+* **mysql_database:** add `user.description` attribute ([#541](https://github.com/mittwald/terraform-provider-mittwald/issues/541)) ([bfe1f3c](https://github.com/mittwald/terraform-provider-mittwald/commit/bfe1f3ca551fff4d4a6159a507d9924db929480d))
+
 ## [1.14.1](https://github.com/mittwald/terraform-provider-mittwald/compare/v1.14.0...v1.14.1) (2026-11-30)
 
 # [1.14.0](https://github.com/mittwald/terraform-provider-mittwald/compare/v1.13.3...v1.14.0) (2026-11-24)
