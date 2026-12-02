@@ -247,7 +247,7 @@ func (d *ArticleDataSource) extractSelectValues(data *DataSourceSelectModel, dia
 }
 
 // fetchAndFilterArticles fetches articles from the API and applies client-side filtering.
-func (d *ArticleDataSource) fetchAndFilterArticles(ctx context.Context, filters articleFilters, diags *diag.Diagnostics) *[]articlev2.ReadableArticle {
+func (d *ArticleDataSource) fetchAndFilterArticles(ctx context.Context, filters articleFilters, diags *diag.Diagnostics) *[]articlev2.ReadableArticle { //nolint:gocognit // pre-existing; split up when touched
 	var articles []articlev2.ReadableArticle
 
 	articleClient := d.client.Article()

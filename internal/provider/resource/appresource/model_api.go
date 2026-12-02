@@ -114,7 +114,7 @@ func (m *ResourceModel) ToDeleteRequest() appclientv2.UninstallAppinstallationRe
 	}
 }
 
-func (m *ResourceModel) FromAPIModel(ctx context.Context, appInstallation *appv2.AppInstallation, client mittwaldv2.Client) (res diag.Diagnostics) {
+func (m *ResourceModel) FromAPIModel(ctx context.Context, appInstallation *appv2.AppInstallation, client mittwaldv2.Client) (res diag.Diagnostics) { //nolint:gocognit // pre-existing; split up when touched
 	appClient := apiext.NewAppClient(client)
 	projectClient := client.Project()
 
@@ -248,7 +248,7 @@ func (m *ResourceModel) dependenciesToDesiredSystemSoftware(ctx context.Context,
 	return desired, nil
 }
 
-func (m *ResourceModel) dependenciesToUpdater(ctx context.Context, appClient apiext.AppClient, currentDependencies *types.Map) (apiext.AppInstallationUpdater, error) {
+func (m *ResourceModel) dependenciesToUpdater(ctx context.Context, appClient apiext.AppClient, currentDependencies *types.Map) (apiext.AppInstallationUpdater, error) { //nolint:gocognit // pre-existing; split up when touched
 	updater := make(apiext.AppInstallationUpdaterChain, 0)
 
 	desired, err := m.dependenciesToDesiredSystemSoftware(ctx, appClient)

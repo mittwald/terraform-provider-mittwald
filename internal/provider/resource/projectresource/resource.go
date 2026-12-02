@@ -282,7 +282,7 @@ func (r *Resource) createStandalone(ctx context.Context, data *ResourceModel) (r
 // before the platform creates the actual project and corrects the reference
 // to aggregate "project". Treating that stale reference as final would mean
 // polling a project ID that never becomes ready.
-func (r *Resource) resolveAndAwaitProjectFromOrder(ctx context.Context, orderID, customerID string, diags *diag.Diagnostics) (project *projectv2.Project, contractID string) {
+func (r *Resource) resolveAndAwaitProjectFromOrder(ctx context.Context, orderID, customerID string, diags *diag.Diagnostics) (project *projectv2.Project, contractID string) { //nolint:gocognit // pre-existing; split up when touched
 	type resolved struct {
 		project    *projectv2.Project
 		contractID string

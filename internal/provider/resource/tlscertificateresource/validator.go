@@ -26,7 +26,7 @@ func (v certImportFieldsValidator) MarkdownDescription(_ context.Context) string
 		"none of the import fields are set."
 }
 
-func (v certImportFieldsValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+func (v certImportFieldsValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) { //nolint:gocognit // pre-existing; split up when touched
 	var certificate types.String
 	var privateKeyWO types.String
 	var privateKeyWOVersion types.Int64

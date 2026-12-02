@@ -81,7 +81,7 @@ func (m *ResourceModel) QueryArticleSpec(ctx context.Context, client mittwaldv2.
 // articleSpecFromAttributes derives the resources an article provides from its
 // attributes. An article either names a machine type, or describes the hardware
 // it provides; the order API accepts both shapes.
-func articleSpecFromAttributes(articleID string, attributes map[string]string) (*articleSpec, error) {
+func articleSpecFromAttributes(articleID string, attributes map[string]string) (*articleSpec, error) { //nolint:gocognit // pre-existing; split up when touched
 	for _, key := range []string{attrMachineType, attrMachineTypeUnprefixed} {
 		if value, ok := attributes[key]; ok {
 			return &articleSpec{machineType: &value}, nil

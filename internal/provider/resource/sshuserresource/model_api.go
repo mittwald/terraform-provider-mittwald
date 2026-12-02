@@ -94,7 +94,7 @@ func (m *ResourceModel) ToCreateRequest(ctx context.Context, d *diag.Diagnostics
 }
 
 // ToUpdateRequest creates the API request for updating an SSH user.
-func (m *ResourceModel) ToUpdateRequest(ctx context.Context, d *diag.Diagnostics, current *ResourceModel, passwordWO types.String) sshsftpuserclientv2.UpdateSSHUserRequest {
+func (m *ResourceModel) ToUpdateRequest(ctx context.Context, d *diag.Diagnostics, current *ResourceModel, passwordWO types.String) sshsftpuserclientv2.UpdateSSHUserRequest { //nolint:gocognit // pre-existing; split up when touched
 	body := sshsftpuserclientv2.UpdateSSHUserRequestBody{}
 
 	// Update description if changed

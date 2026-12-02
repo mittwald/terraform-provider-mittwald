@@ -179,7 +179,7 @@ func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp 
 // resolveServerFromOrder waits for an order to be executed and resolves the
 // resulting server ID and contract ID by matching the order's contract item
 // against the customer's contracts.
-func (r *Resource) resolveServerFromOrder(ctx context.Context, orderID, customerID string, diags *diag.Diagnostics) (serverID string, contractID string) {
+func (r *Resource) resolveServerFromOrder(ctx context.Context, orderID, customerID string, diags *diag.Diagnostics) (serverID string, contractID string) { //nolint:gocognit // pre-existing; split up when touched
 	type resolved struct {
 		serverID   string
 		contractID string

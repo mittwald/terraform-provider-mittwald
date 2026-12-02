@@ -75,7 +75,7 @@ func (v cronjobTargetDestinationValidator) MarkdownDescription(_ context.Context
 	return "Validates that `app_id` is paired with `destination.url`/`destination.command`, and `container` is paired with `destination.container_command`."
 }
 
-func (v cronjobTargetDestinationValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+func (v cronjobTargetDestinationValidator) ValidateResource(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) { //nolint:gocognit // pre-existing; split up when touched
 	var appID types.String
 	var container types.Object
 	var destination types.Object

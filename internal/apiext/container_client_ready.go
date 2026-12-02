@@ -14,7 +14,7 @@ import (
 // WaitUntilStackIsReady waits until the specified stack is ready, meaning all
 // specified containers are running. If `containerNames` is nil, it waits for all
 // containers in the stack to be running.
-func (c *containerClient) WaitUntilStackIsReady(ctx context.Context, stackID string, containerNames []string) error {
+func (c *containerClient) WaitUntilStackIsReady(ctx context.Context, stackID string, containerNames []string) error { //nolint:gocognit // pre-existing; split up when touched
 	containerNameMap := make(map[string]struct{}, len(containerNames))
 	for _, name := range containerNames {
 		containerNameMap[name] = struct{}{}
