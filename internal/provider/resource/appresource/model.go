@@ -15,6 +15,7 @@ type ResourceModel struct {
 	InstallationPath         types.String `tfsdk:"installation_path"`
 	InstallationPathAbsolute types.String `tfsdk:"installation_path_absolute"`
 	UpdatePolicy             types.String `tfsdk:"update_policy"`
+	AutoUpdatesActivated     types.Bool   `tfsdk:"auto_updates_activated"`
 	UserInputs               types.Map    `tfsdk:"user_inputs"`
 	Dependencies             types.Map    `tfsdk:"dependencies"`
 	SSHHost                  types.String `tfsdk:"ssh_host"`

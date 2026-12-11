@@ -27,17 +27,18 @@ func (f *fakeAppClient) ListAppversions(_ context.Context, _ appclientv2.ListApp
 
 func testAppModels() (plan ResourceModel, current ResourceModel) {
 	current = ResourceModel{
-		ID:             types.StringValue("installation-id"),
-		ShortID:        types.StringValue("ai-000000"),
-		ProjectID:      types.StringValue("project-id"),
-		App:            types.StringValue("wordpress"),
-		Version:        types.StringValue("6.4"),
-		VersionCurrent: types.StringValue("6.4"),
-		Description:    types.StringValue("some app"),
-		DocumentRoot:   types.StringNull(),
-		UpdatePolicy:   types.StringValue("patchLevel"),
-		UserInputs:     types.MapNull(types.StringType),
-		Dependencies:   types.MapNull(dependencyType),
+		ID:                   types.StringValue("installation-id"),
+		ShortID:              types.StringValue("ai-000000"),
+		ProjectID:            types.StringValue("project-id"),
+		App:                  types.StringValue("wordpress"),
+		Version:              types.StringValue("6.4"),
+		VersionCurrent:       types.StringValue("6.4"),
+		Description:          types.StringValue("some app"),
+		DocumentRoot:         types.StringNull(),
+		UpdatePolicy:         types.StringValue("patchLevel"),
+		AutoUpdatesActivated: types.BoolValue(false),
+		UserInputs:           types.MapNull(types.StringType),
+		Dependencies:         types.MapNull(dependencyType),
 	}
 
 	plan = current
@@ -78,8 +79,94 @@ func TestToUpdateUpdatersSendsVersionAndUserInputs(t *testing.T) {
 	// Unchanged attributes must not be resent.
 	g.Expect(body.Description).To(BeNil())
 	g.Expect(body.CustomDocumentRoot).To(BeNil())
-	g.Expect(body.UpdatePolicy).To(BeNil())
+	g.Expect(body.AutoUpdatesActivated).To(BeNil())
 	g.Expect(body.SystemSoftware).To(BeNil())
+
+	// update_policy is deprecated and has no effect, so it is never sent.
+	g.Expect(body.UpdatePolicy).To(BeNil())
+}
+
+func TestToUpdateUpdatersSendsAutoUpdatesActivated(t *testing.T) {
+	g := NewWithT(t)
+
+	plan, current := testAppModels()
+	plan.Version = current.Version
+	plan.UserInputs = current.UserInputs
+	plan.AutoUpdatesActivated = types.BoolValue(true)
+	plan.UpdatePolicy = types.StringValue("all")
+
+	var d diag.Diagnostics
+	updaters := plan.ToUpdateUpdaters(context.Background(), &d, &current, &fakeAppClient{})
+
+	g.Expect(d.HasError()).To(BeFalse())
+
+	var body appclientv2.PatchAppinstallationRequestBody
+	for _, updater := range updaters {
+		updater.Apply(&body)
+	}
+
+	g.Expect(body.AutoUpdatesActivated).To(HaveValue(BeTrue()))
+	g.Expect(body.UpdatePolicy).To(BeNil())
+}
+
+func TestToUpdateUpdatersSkipsUnknownAutoUpdatesActivated(t *testing.T) {
+	g := NewWithT(t)
+
+	plan, current := testAppModels()
+	plan.Version = current.Version
+	plan.UserInputs = current.UserInputs
+	plan.AutoUpdatesActivated = types.BoolUnknown()
+
+	var d diag.Diagnostics
+	updaters := plan.ToUpdateUpdaters(context.Background(), &d, &current, &fakeAppClient{})
+
+	g.Expect(d.HasError()).To(BeFalse())
+	g.Expect(updaters).To(BeEmpty())
+}
+
+func TestToCreateUpdatersSendsAutoUpdatesActivated(t *testing.T) {
+	g := NewWithT(t)
+
+	plan, _ := testAppModels()
+	plan.AutoUpdatesActivated = types.BoolValue(false)
+
+	var body appclientv2.PatchAppinstallationRequestBody
+	for _, updater := range plan.ToCreateUpdaters() {
+		updater.Apply(&body)
+	}
+
+	g.Expect(body.AutoUpdatesActivated).To(HaveValue(BeFalse()))
+	g.Expect(body.UpdatePolicy).To(BeNil())
+}
+
+func TestToCreateUpdatersSkipsUnknownAutoUpdatesActivated(t *testing.T) {
+	g := NewWithT(t)
+
+	plan, _ := testAppModels()
+	plan.AutoUpdatesActivated = types.BoolUnknown()
+
+	g.Expect(plan.ToCreateUpdaters()).To(BeEmpty())
+}
+
+func TestPreviousDependencyUpdatePolicy(t *testing.T) {
+	g := NewWithT(t)
+
+	previous := types.MapValueMust(dependencyType, map[string]attr.Value{
+		"php": types.ObjectValueMust(dependencyType.AttrTypes, map[string]attr.Value{
+			"version":       types.StringValue("8.4.1"),
+			"update_policy": types.StringValue("patchLevel"),
+		}),
+		"composer": types.ObjectValueMust(dependencyType.AttrTypes, map[string]attr.Value{
+			"version":       types.StringValue("2.8.0"),
+			"update_policy": types.StringNull(),
+		}),
+	})
+
+	g.Expect(previousDependencyUpdatePolicy(previous, "php")).To(Equal(types.StringValue("patchLevel")))
+	g.Expect(previousDependencyUpdatePolicy(previous, "composer").IsNull()).To(BeTrue())
+	g.Expect(previousDependencyUpdatePolicy(previous, "node").IsNull()).To(BeTrue())
+	g.Expect(previousDependencyUpdatePolicy(types.MapNull(dependencyType), "php").IsNull()).To(BeTrue())
+	g.Expect(previousDependencyUpdatePolicy(types.MapUnknown(dependencyType), "php").IsNull()).To(BeTrue())
 }
 
 func TestToUpdateUpdatersVersionNotFound(t *testing.T) {

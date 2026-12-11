@@ -29,10 +29,10 @@ resource "mittwald_app" "custom_php" {
   app     = "php"
   version = "1.0.0"
 
-  description       = "Martins Test-App"
-  document_root     = "/public"
-  installation_path = "/custom-php-app"
-  update_policy     = "none"
+  description            = "Martins Test-App"
+  document_root          = "/public"
+  installation_path      = "/custom-php-app"
+  auto_updates_activated = false
 
   databases = [
     {
@@ -45,16 +45,13 @@ resource "mittwald_app" "custom_php" {
 
   dependencies = {
     (data.mittwald_systemsoftware.php.name) = {
-      version       = data.mittwald_systemsoftware.php.version
-      update_policy = "patchLevel"
+      version = data.mittwald_systemsoftware.php.version
     }
     (data.mittwald_systemsoftware.composer.name) = {
-      version       = data.mittwald_systemsoftware.composer.version
-      update_policy = "patchLevel"
+      version = data.mittwald_systemsoftware.composer.version
     },
     (data.mittwald_systemsoftware.mysql.name) = {
-      version       = data.mittwald_systemsoftware.mysql.version
-      update_policy = "patchLevel"
+      version = data.mittwald_systemsoftware.mysql.version
     },
   }
 }
