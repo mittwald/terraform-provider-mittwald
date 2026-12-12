@@ -29,10 +29,10 @@ resource "mittwald_app" "custom_php" {
   app     = "php"
   version = "1.0.0"
 
-  description            = "Martins Test-App"
-  document_root          = "/public"
-  installation_path      = "/custom-php-app"
-  auto_updates_activated = false
+  description       = "Martins Test-App"
+  document_root     = "/public"
+  installation_path = "/custom-php-app"
+  auto_updates      = false
 
   databases = [
     {

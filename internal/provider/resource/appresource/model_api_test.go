@@ -27,18 +27,18 @@ func (f *fakeAppClient) ListAppversions(_ context.Context, _ appclientv2.ListApp
 
 func testAppModels() (plan ResourceModel, current ResourceModel) {
 	current = ResourceModel{
-		ID:                   types.StringValue("installation-id"),
-		ShortID:              types.StringValue("ai-000000"),
-		ProjectID:            types.StringValue("project-id"),
-		App:                  types.StringValue("wordpress"),
-		Version:              types.StringValue("6.4"),
-		VersionCurrent:       types.StringValue("6.4"),
-		Description:          types.StringValue("some app"),
-		DocumentRoot:         types.StringNull(),
-		UpdatePolicy:         types.StringValue("patchLevel"),
-		AutoUpdatesActivated: types.BoolValue(false),
-		UserInputs:           types.MapNull(types.StringType),
-		Dependencies:         types.MapNull(dependencyType),
+		ID:             types.StringValue("installation-id"),
+		ShortID:        types.StringValue("ai-000000"),
+		ProjectID:      types.StringValue("project-id"),
+		App:            types.StringValue("wordpress"),
+		Version:        types.StringValue("6.4"),
+		VersionCurrent: types.StringValue("6.4"),
+		Description:    types.StringValue("some app"),
+		DocumentRoot:   types.StringNull(),
+		UpdatePolicy:   types.StringValue("patchLevel"),
+		AutoUpdates:    types.BoolValue(false),
+		UserInputs:     types.MapNull(types.StringType),
+		Dependencies:   types.MapNull(dependencyType),
 	}
 
 	plan = current
@@ -86,13 +86,13 @@ func TestToUpdateUpdatersSendsVersionAndUserInputs(t *testing.T) {
 	g.Expect(body.UpdatePolicy).To(BeNil())
 }
 
-func TestToUpdateUpdatersSendsAutoUpdatesActivated(t *testing.T) {
+func TestToUpdateUpdatersSendsAutoUpdates(t *testing.T) {
 	g := NewWithT(t)
 
 	plan, current := testAppModels()
 	plan.Version = current.Version
 	plan.UserInputs = current.UserInputs
-	plan.AutoUpdatesActivated = types.BoolValue(true)
+	plan.AutoUpdates = types.BoolValue(true)
 	plan.UpdatePolicy = types.StringValue("all")
 
 	var d diag.Diagnostics
@@ -109,13 +109,13 @@ func TestToUpdateUpdatersSendsAutoUpdatesActivated(t *testing.T) {
 	g.Expect(body.UpdatePolicy).To(BeNil())
 }
 
-func TestToUpdateUpdatersSkipsUnknownAutoUpdatesActivated(t *testing.T) {
+func TestToUpdateUpdatersSkipsUnknownAutoUpdates(t *testing.T) {
 	g := NewWithT(t)
 
 	plan, current := testAppModels()
 	plan.Version = current.Version
 	plan.UserInputs = current.UserInputs
-	plan.AutoUpdatesActivated = types.BoolUnknown()
+	plan.AutoUpdates = types.BoolUnknown()
 
 	var d diag.Diagnostics
 	updaters := plan.ToUpdateUpdaters(context.Background(), &d, &current, &fakeAppClient{})
@@ -124,11 +124,11 @@ func TestToUpdateUpdatersSkipsUnknownAutoUpdatesActivated(t *testing.T) {
 	g.Expect(updaters).To(BeEmpty())
 }
 
-func TestToCreateUpdatersSendsAutoUpdatesActivated(t *testing.T) {
+func TestToCreateUpdatersSendsAutoUpdates(t *testing.T) {
 	g := NewWithT(t)
 
 	plan, _ := testAppModels()
-	plan.AutoUpdatesActivated = types.BoolValue(false)
+	plan.AutoUpdates = types.BoolValue(false)
 
 	var body appclientv2.PatchAppinstallationRequestBody
 	for _, updater := range plan.ToCreateUpdaters() {
@@ -139,11 +139,11 @@ func TestToCreateUpdatersSendsAutoUpdatesActivated(t *testing.T) {
 	g.Expect(body.UpdatePolicy).To(BeNil())
 }
 
-func TestToCreateUpdatersSkipsUnknownAutoUpdatesActivated(t *testing.T) {
+func TestToCreateUpdatersSkipsUnknownAutoUpdates(t *testing.T) {
 	g := NewWithT(t)
 
 	plan, _ := testAppModels()
-	plan.AutoUpdatesActivated = types.BoolUnknown()
+	plan.AutoUpdates = types.BoolUnknown()
 
 	g.Expect(plan.ToCreateUpdaters()).To(BeEmpty())
 }

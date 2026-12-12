@@ -145,11 +145,11 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 			},
 			"update_policy": schema.StringAttribute{
 				MarkdownDescription: "The update policy of the app; one of `none`, `patchLevel` or `all`. " +
-					"This attribute has no effect any more and is not sent to the API; use `auto_updates_activated` instead.",
+					"This attribute has no effect any more and is not sent to the API; use `auto_updates` instead.",
 				Optional:           true,
-				DeprecationMessage: "The update policy of an app installation has no effect any more and is not sent to the API. Use `auto_updates_activated` to control whether the app is updated automatically; the range of automatic updates is determined by the update constraint of the app version.",
+				DeprecationMessage: "The update policy of an app installation has no effect any more and is not sent to the API. Use `auto_updates` to control whether the app is updated automatically; the range of automatic updates is determined by the update constraint of the app version.",
 			},
-			"auto_updates_activated": schema.BoolAttribute{
+			"auto_updates": schema.BoolAttribute{
 				MarkdownDescription: "Whether the app is updated automatically. The range of automatic updates is determined by the update constraint of the app version (see the `update_constraint` attribute of the `mittwald_app` data source). " +
 					"If omitted, the platform default is used.",
 				Optional: true,

@@ -32,7 +32,6 @@ judgment calls, typically volatile/informational fields.
 | `mittwald_server` | `readiness` | `projectv2.Server` (GetServer) | Deprecated type; superseded by `status` | 2026-09-10 |
 | `mittwald_server` | `statistics_base_domain` | `projectv2.Server` (GetServer) | Informational statistics domain | 2026-09-10 |
 | `mittwald_server` | `machine_type.cpu`, `machine_type.memory` | `projectv2.Server` (GetServer) | Descriptive plan specs; `machine_type` name exposed | 2026-09-10 |
-| `mittwald_app` | `auto_updates_activated` | `appv2.AppInstallation` (GetAppinstallation) | Read-only; no setter endpoint | 2026-09-10 |
 | `mittwald_app` | `deletion_requested` | `appv2.AppInstallation` (GetAppinstallation) | Transient flag | 2026-09-10 |
 | `mittwald_app` | `disabled` | `appv2.AppInstallation` (GetAppinstallation) | Platform-managed; no setter | 2026-09-10 |
 | `mittwald_app` | `hostname` | `appv2.AppInstallation` (GetAppinstallation) | Platform-assigned, not a config knob | 2026-09-10 |

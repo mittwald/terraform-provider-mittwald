@@ -31,8 +31,8 @@ func (m *ResourceModel) ToCreateUpdaters() []apiext.AppInstallationUpdater {
 
 	// The app installation request does not accept autoUpdatesActivated, so
 	// it needs to be patched in after the installation was created.
-	if !m.AutoUpdatesActivated.IsNull() && !m.AutoUpdatesActivated.IsUnknown() {
-		updaters = append(updaters, apiext.UpdateAppInstallationAutoUpdatesActivated(m.AutoUpdatesActivated.ValueBool()))
+	if !m.AutoUpdates.IsNull() && !m.AutoUpdates.IsUnknown() {
+		updaters = append(updaters, apiext.UpdateAppInstallationAutoUpdatesActivated(m.AutoUpdates.ValueBool()))
 	}
 
 	return updaters
@@ -95,8 +95,8 @@ func (m *ResourceModel) ToUpdateUpdaters(ctx context.Context, d *diag.Diagnostic
 		add(apiext.UpdateAppInstallationDocumentRoot(m.DocumentRoot.ValueString()))
 	}
 
-	if !m.AutoUpdatesActivated.IsNull() && !m.AutoUpdatesActivated.IsUnknown() && !m.AutoUpdatesActivated.Equal(current.AutoUpdatesActivated) {
-		add(apiext.UpdateAppInstallationAutoUpdatesActivated(m.AutoUpdatesActivated.ValueBool()))
+	if !m.AutoUpdates.IsNull() && !m.AutoUpdates.IsUnknown() && !m.AutoUpdates.Equal(current.AutoUpdates) {
+		add(apiext.UpdateAppInstallationAutoUpdatesActivated(m.AutoUpdates.ValueBool()))
 	}
 
 	if !m.Version.Equal(current.Version) {
@@ -211,7 +211,7 @@ func (m *ResourceModel) FromAPIModel(ctx context.Context, appInstallation *appv2
 	m.Version = types.StringValue(appDesiredVersion.InternalVersion)
 	// update_policy is deprecated and no longer sent to the API, so the
 	// configured value is kept as-is instead of being read back.
-	m.AutoUpdatesActivated = valueutil.BoolPtrOrNull(appInstallation.AutoUpdatesActivated)
+	m.AutoUpdates = valueutil.BoolPtrOrNull(appInstallation.AutoUpdatesActivated)
 
 	if appInstallation.LinkedDatabases != nil {
 		databases := make([]DatabaseModel, 0)

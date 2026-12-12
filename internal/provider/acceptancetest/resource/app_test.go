@@ -131,7 +131,7 @@ resource "mittwald_app" "test" {
 	description        = "%[1]s"
 	app                = "static"
 	version            = "1.0.0"
-	auto_updates_activated = false
+	auto_updates       = false
 	%[2]s
 }
 `, appDesc, installationPathAttr)
