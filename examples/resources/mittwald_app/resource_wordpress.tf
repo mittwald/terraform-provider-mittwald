@@ -25,8 +25,8 @@ resource "mittwald_app" "wordpress" {
   app     = data.mittwald_app.wordpress_7.name
   version = data.mittwald_app.wordpress_7.version
 
-  description   = "Martins Test-App"
-  update_policy = "patchlevel"
+  description  = "Martins Test-App"
+  auto_updates = true
 
   user_inputs = {
     "site_title"  = "My awesome site"
