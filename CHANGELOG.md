@@ -1,3 +1,10 @@
+# [1.16.0](https://github.com/mittwald/terraform-provider-mittwald/compare/v1.15.1...v1.16.0) (2026-12-14)
+
+
+### Features
+
+* **app:** add `auto_updates` and deprecate `update_policy` (api-client-go 0.2.258) ([#547](https://github.com/mittwald/terraform-provider-mittwald/issues/547)) ([106f62c](https://github.com/mittwald/terraform-provider-mittwald/commit/106f62cfeeff59757c458d3712ed0dd72c63604b))
+
 ## [1.15.1](https://github.com/mittwald/terraform-provider-mittwald/compare/v1.15.0...v1.15.1) (2026-12-03)
 
 # [1.15.0](https://github.com/mittwald/terraform-provider-mittwald/compare/v1.14.1...v1.15.0) (2026-12-02)
