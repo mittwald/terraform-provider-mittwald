@@ -47,7 +47,7 @@ resource "mittwald_app" "custom_php" {
   description       = "Martins Test-App"
   document_root     = "/public"
   installation_path = "/custom-php-app"
-  update_policy     = "none"
+  auto_updates      = false
 
   databases = [
     {
@@ -60,16 +60,13 @@ resource "mittwald_app" "custom_php" {
 
   dependencies = {
     (data.mittwald_systemsoftware.php.name) = {
-      version       = data.mittwald_systemsoftware.php.version
-      update_policy = "patchLevel"
+      version = data.mittwald_systemsoftware.php.version
     }
     (data.mittwald_systemsoftware.composer.name) = {
-      version       = data.mittwald_systemsoftware.composer.version
-      update_policy = "patchLevel"
+      version = data.mittwald_systemsoftware.composer.version
     },
     (data.mittwald_systemsoftware.mysql.name) = {
-      version       = data.mittwald_systemsoftware.mysql.version
-      update_policy = "patchLevel"
+      version = data.mittwald_systemsoftware.mysql.version
     },
   }
 }
@@ -103,8 +100,8 @@ resource "mittwald_app" "wordpress" {
   app     = data.mittwald_app.wordpress_7.name
   version = data.mittwald_app.wordpress_7.version
 
-  description   = "Martins Test-App"
-  update_policy = "patchlevel"
+  description  = "Martins Test-App"
+  auto_updates = true
 
   user_inputs = {
     "site_title"  = "My awesome site"
@@ -123,11 +120,11 @@ resource "mittwald_app" "wordpress" {
 - `app` (String) The name of the app
 - `description` (String) The description of the app
 - `project_id` (String) The ID of the project the app belongs to. Must be a full UUID (not a short ID like p-XXXXXX).
-- `update_policy` (String) The update policy of the app; one of `none`, `patchLevel` or `all`
 - `version` (String) The desired version of the app
 
 ### Optional
 
+- `auto_updates` (Boolean) Whether the app is updated automatically. The range of automatic updates is determined by the update constraint of the app version (see the `update_constraint` attribute of the `mittwald_app` data source). If omitted, the platform default is used.
 - `databases` (Attributes Set) The databases the app uses.
 
     You can use this field to link databases to the app. The database resources must be created before the app resource, and the database resources must have the same project ID as the app resource.
@@ -140,6 +137,7 @@ resource "mittwald_app" "wordpress" {
     If you specify dependencies, you must specify the exact version of the dependency. To select a version using a semantic versioning constraint, use the `mittwald_systemsoftware` data source. (see [below for nested schema](#nestedatt--dependencies))
 - `document_root` (String) The document root of the app
 - `installation_path` (String) The installation path of the app, relative to the web root; must start with a `/` (e.g. `/my-app`). This is set on creation; if omitted, the API assigns a path automatically. The path cannot be changed afterwards; changing it will force recreation of the app.
+- `update_policy` (String, Deprecated) The update policy of the app; one of `none`, `patchLevel` or `all`. This attribute has no effect any more and is not sent to the API; use `auto_updates` instead.
 - `user_inputs` (Map of String) The user inputs of the app
 
 ### Read-Only
@@ -166,5 +164,8 @@ Required:
 
 Required:
 
-- `update_policy` (String) The update policy of the dependency; one of `none`, `patchLevel` or `all`
 - `version` (String) The version of the dependency; please take note that this must be an *exact* version string; to select a version using a semantic versioning constraint, use the `mittwald_systemsoftware` data source.
+
+Optional:
+
+- `update_policy` (String, Deprecated) The update policy of the dependency; one of `none`, `patchLevel` or `all`. This attribute has no effect any more and is not sent to the API.

@@ -59,9 +59,9 @@ func UpdateAppInstallationDocumentRoot(documentRoot string) AppInstallationUpdat
 	})
 }
 
-func UpdateAppInstallationUpdatePolicy(updatePolicy appv2.AppUpdatePolicy) AppInstallationUpdater {
+func UpdateAppInstallationAutoUpdatesActivated(autoUpdatesActivated bool) AppInstallationUpdater {
 	return AppInstallationUpdaterFunc(func(b *appclientv2.PatchAppinstallationRequestBody) {
-		b.UpdatePolicy = &updatePolicy
+		b.AutoUpdatesActivated = &autoUpdatesActivated
 	})
 }
 
@@ -83,7 +83,7 @@ func UpdateAppInstallationUserInputs(userInputs []appv2.SavedUserInput) AppInsta
 	})
 }
 
-func UpdateAppInstallationSystemSoftware(systemSoftwareID, systemSoftwareVersionID string, updatePolicy appv2.SystemSoftwareUpdatePolicy) AppInstallationUpdater {
+func UpdateAppInstallationSystemSoftware(systemSoftwareID, systemSoftwareVersionID string) AppInstallationUpdater {
 	return AppInstallationUpdaterFunc(func(b *appclientv2.PatchAppinstallationRequestBody) {
 		if b.SystemSoftware == nil {
 			b.SystemSoftware = make(map[string]appv2.DesiredSystemSoftware)
@@ -91,7 +91,6 @@ func UpdateAppInstallationSystemSoftware(systemSoftwareID, systemSoftwareVersion
 
 		b.SystemSoftware[systemSoftwareID] = appv2.DesiredSystemSoftware{
 			SystemSoftwareVersion: &systemSoftwareVersionID,
-			UpdatePolicy:          &updatePolicy,
 		}
 	})
 }
@@ -104,7 +103,6 @@ func RemoveAppInstallationSystemSoftware(systemSoftwareID string) AppInstallatio
 
 		b.SystemSoftware[systemSoftwareID] = appv2.DesiredSystemSoftware{
 			SystemSoftwareVersion: nil,
-			UpdatePolicy:          nil,
 		}
 	})
 }

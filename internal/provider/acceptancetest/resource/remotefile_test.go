@@ -92,7 +92,6 @@ resource "mittwald_app" "test" {
 	description = "%[2]s"
 	app = "static"
 	version = "1.0.0"
-	update_policy = "none"
 }
 
 resource "mittwald_remote_file" "test" {
@@ -141,7 +140,6 @@ resource "mittwald_app" "test" {
 	description = "%[2]s"
 	app = "static"
 	version = "1.0.0"
-	update_policy = "none"
 }
 
 resource "mittwald_remote_file" "test" {

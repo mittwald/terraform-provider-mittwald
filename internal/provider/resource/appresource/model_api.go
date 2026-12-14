@@ -29,8 +29,10 @@ func (m *ResourceModel) ToCreateUpdaters() []apiext.AppInstallationUpdater {
 		updaters = append(updaters, apiext.UpdateAppInstallationDocumentRoot(m.DocumentRoot.ValueString()))
 	}
 
-	if !m.UpdatePolicy.IsNull() {
-		updaters = append(updaters, apiext.UpdateAppInstallationUpdatePolicy(appv2.AppUpdatePolicy(m.UpdatePolicy.ValueString())))
+	// The app installation request does not accept autoUpdatesActivated, so
+	// it needs to be patched in after the installation was created.
+	if !m.AutoUpdates.IsNull() && !m.AutoUpdates.IsUnknown() {
+		updaters = append(updaters, apiext.UpdateAppInstallationAutoUpdatesActivated(m.AutoUpdates.ValueBool()))
 	}
 
 	return updaters
@@ -49,7 +51,6 @@ func (m *ResourceModel) ToCreateRequest(ctx context.Context, d *diag.Diagnostics
 
 	b := &r.Body
 	b.Description = m.Description.ValueString()
-	b.UpdatePolicy = appv2.AppUpdatePolicy(m.UpdatePolicy.ValueString())
 
 	if !m.InstallationPath.IsNull() && !m.InstallationPath.IsUnknown() {
 		b.InstallationPath = m.InstallationPath.ValueStringPointer()
@@ -94,8 +95,8 @@ func (m *ResourceModel) ToUpdateUpdaters(ctx context.Context, d *diag.Diagnostic
 		add(apiext.UpdateAppInstallationDocumentRoot(m.DocumentRoot.ValueString()))
 	}
 
-	if !m.UpdatePolicy.Equal(current.UpdatePolicy) {
-		add(apiext.UpdateAppInstallationUpdatePolicy(appv2.AppUpdatePolicy(m.UpdatePolicy.ValueString())))
+	if !m.AutoUpdates.IsNull() && !m.AutoUpdates.IsUnknown() && !m.AutoUpdates.Equal(current.AutoUpdates) {
+		add(apiext.UpdateAppInstallationAutoUpdatesActivated(m.AutoUpdates.ValueBool()))
 	}
 
 	if !m.Version.Equal(current.Version) {
@@ -208,7 +209,9 @@ func (m *ResourceModel) FromAPIModel(ctx context.Context, appInstallation *appv2
 	m.DocumentRoot = valueutil.StringPtrOrNull(appInstallation.CustomDocumentRoot)
 	m.Description = valueutil.StringOrNull(appInstallation.Description)
 	m.Version = types.StringValue(appDesiredVersion.InternalVersion)
-	m.UpdatePolicy = types.StringValue(string(appInstallation.UpdatePolicy))
+	// update_policy is deprecated and no longer sent to the API, so the
+	// configured value is kept as-is instead of being read back.
+	m.AutoUpdates = valueutil.BoolPtrOrNull(appInstallation.AutoUpdatesActivated)
 
 	if appInstallation.LinkedDatabases != nil {
 		databases := make([]DatabaseModel, 0)
@@ -247,7 +250,7 @@ func (m *ResourceModel) FromAPIModel(ctx context.Context, appInstallation *appv2
 	}
 
 	if appInstallation.SystemSoftware != nil {
-		m.Dependencies = InstalledSystemSoftwareToDependencyModelMap(ctx, res, appClient, appInstallation.SystemSoftware)
+		m.Dependencies = InstalledSystemSoftwareToDependencyModelMap(ctx, res, appClient, appInstallation.SystemSoftware, m.Dependencies)
 	}
 
 	return
@@ -289,10 +292,8 @@ func (m *ResourceModel) dependenciesToDesiredSystemSoftware(ctx context.Context,
 			return nil, fmt.Errorf("no recommended version found for %s", name)
 		}
 
-		updatePolicy := appv2.SystemSoftwareUpdatePolicy(optionsModel.UpdatePolicy.ValueString())
 		desired[dependency.Id] = appv2.DesiredSystemSoftware{
 			SystemSoftwareVersion: &recommended.Id,
-			UpdatePolicy:          &updatePolicy,
 		}
 	}
 
@@ -317,7 +318,6 @@ func (m *ResourceModel) dependenciesToUpdater(ctx context.Context, appClient api
 			apiext.UpdateAppInstallationSystemSoftware(
 				systemSoftwareID,
 				*software.SystemSoftwareVersion,
-				*software.UpdatePolicy,
 			),
 		)
 	}

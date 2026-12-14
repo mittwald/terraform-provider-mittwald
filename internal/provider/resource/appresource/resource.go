@@ -6,6 +6,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
@@ -143,8 +144,19 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 				},
 			},
 			"update_policy": schema.StringAttribute{
-				MarkdownDescription: "The update policy of the app; one of `none`, `patchLevel` or `all`",
-				Required:            true,
+				MarkdownDescription: "The update policy of the app; one of `none`, `patchLevel` or `all`. " +
+					"This attribute has no effect any more and is not sent to the API; use `auto_updates` instead.",
+				Optional:           true,
+				DeprecationMessage: "The update policy of an app installation has no effect any more and is not sent to the API. Use `auto_updates` to control whether the app is updated automatically; the range of automatic updates is determined by the update constraint of the app version.",
+			},
+			"auto_updates": schema.BoolAttribute{
+				MarkdownDescription: "Whether the app is updated automatically. The range of automatic updates is determined by the update constraint of the app version (see the `update_constraint` attribute of the `mittwald_app` data source). " +
+					"If omitted, the platform default is used.",
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"user_inputs": schema.MapAttribute{
 				MarkdownDescription: "The user inputs of the app",
@@ -164,8 +176,10 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 							Required:            true,
 						},
 						"update_policy": schema.StringAttribute{
-							MarkdownDescription: "The update policy of the dependency; one of `none`, `patchLevel` or `all`",
-							Required:            true,
+							MarkdownDescription: "The update policy of the dependency; one of `none`, `patchLevel` or `all`. " +
+								"This attribute has no effect any more and is not sent to the API.",
+							Optional:           true,
+							DeprecationMessage: "The update policy of an app dependency has no effect any more and is not sent to the API. You can remove it from your configuration.",
 						},
 					},
 				},
