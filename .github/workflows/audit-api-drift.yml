@@ -158,7 +158,6 @@ jobs:
     timeout-minutes: 15
     env:
       AUDITED_SHA: ${{ needs.audit.outputs.audited_sha }}
-      HANDOVER_DIR: ${{ runner.temp }}/handover
       # Upper bounds, so that a confused or manipulated run cannot flood the
       # repository.
       MAX_PULLS: 15
@@ -167,6 +166,10 @@ jobs:
     # code from the repository or the hand-over (no go build/test/generate) in
     # this job. The App token is only passed to the steps that need it.
     steps:
+      # The runner context is not available in the job's env.
+      - name: Prepare
+        run: echo "HANDOVER_DIR=$RUNNER_TEMP/handover" >> "$GITHUB_ENV"
+
       - name: Download hand-over
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
