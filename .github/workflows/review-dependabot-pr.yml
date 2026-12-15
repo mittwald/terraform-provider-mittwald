@@ -18,9 +18,9 @@ name: Review Dependabot pull request
 #
 # The app may bypass the "master" ruleset for pull requests. That skips the
 # required review *and* the required status checks, so "apply" waits for the
-# checks itself, and only bypasses the review for commits from Dependabot
-# (signed by GitHub) and commits it pushed itself. Anything else needs a
-# maintainer's approval.
+# checks itself, and only bypasses the review if the repository activity shows
+# that nobody but Dependabot and the app itself pushed to the branch. Anything
+# else needs a maintainer's approval.
 
 on:
   workflow_call:
@@ -201,8 +201,11 @@ jobs:
   apply:
     name: Apply
     needs: review
+    # Also runs when the review job failed, to escalate the PR instead of
+    # retrying it on every scheduled run. It then neither pushes nor merges.
     if:
       ${{ !cancelled() && (needs.review.result == 'success' ||
+      needs.review.result == 'failure' ||
       (inputs.fast-track && needs.review.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -214,6 +217,7 @@ jobs:
       PR: ${{ inputs.pr }}
       FAST_TRACK: ${{ inputs.fast-track }}
       REVIEWED_SHA: ${{ needs.review.outputs.head_sha }}
+      REVIEW_RESULT: ${{ needs.review.result }}
       ESCALATION_LABEL: needs-human-review
       ESCALATION_TEAM: mittwald/developer-relations
     # Everything below treats the review result as untrusted input. Do not run
@@ -246,8 +250,7 @@ jobs:
         run: |
           echo "RESULT_DIR=$RUNNER_TEMP/review" >> "$GITHUB_ENV"
           echo "NOTES=$RUNNER_TEMP/notes.md" >> "$GITHUB_ENV"
-          echo "OWN_COMMITS=$RUNNER_TEMP/own-commits" >> "$GITHUB_ENV"
-          touch "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/own-commits"
+          touch "$RUNNER_TEMP/notes.md"
 
           read -r author cross head <<<"$(gh pr view "$PR" \
             --json author,isCrossRepository,headRefOid \
@@ -259,7 +262,7 @@ jobs:
           echo "HEAD_SHA=${REVIEWED_SHA:-$head}" >> "$GITHUB_ENV"
 
       - name: Download review result
-        if: ${{ !inputs.fast-track }}
+        if: ${{ !inputs.fast-track && needs.review.result == 'success' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: review-result-${{ inputs.pr }}
@@ -275,6 +278,9 @@ jobs:
         run: |
           if [[ "$FAST_TRACK" == true ]]; then
             decision=merge
+          elif [[ "$REVIEW_RESULT" != success ]]; then
+            echo "- The review job failed, so nothing was pushed or merged. Remove the \`$ESCALATION_LABEL\` label to have the PR reviewed again on the next run." >> "$NOTES"
+            decision=escalate
           else
             decision=$(tr -d '[:space:]' < "$RESULT_DIR/decision" 2>/dev/null || true)
             case "$decision" in
@@ -290,7 +296,7 @@ jobs:
 
       - name: Push changes
         id: push
-        if: ${{ !inputs.fast-track }}
+        if: ${{ !inputs.fast-track && needs.review.result == 'success' }}
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
@@ -343,8 +349,7 @@ jobs:
             exit 0
           fi
 
-          # The merge step accepts these commits without a human review.
-          git rev-list "$HEAD_SHA..HEAD" > "$OWN_COMMITS"
+          # The merge step accepts pushes by this app without a human review.
           git log --oneline "$HEAD_SHA..HEAD"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             "HEAD:refs/heads/$branch"
@@ -358,39 +363,69 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PUSHED: ${{ steps.push.outputs.pushed }}
+          # Login of this app's bot user in the repository activity.
+          APP_BOT: ${{ steps.app.outputs.app-slug }}[bot]
         run: |
-          # Bypassing the required review is only fine for commits that need
-          # no review: Dependabot's own (signed by GitHub) and the ones this
-          # job pushed. Anything else, e.g. a commit someone pushed onto the
-          # Dependabot branch, needs a maintainer's approval.
+          # Bypassing the required review is only fine if nobody but
+          # Dependabot and this app pushed to the branch. A commit's author
+          # and its "verified" signature do not prove that: whoever can push
+          # the branch can set any author email and sign with their own key.
+          # The repository activity records who actually pushed, so walk the
+          # branch's pushes back from the head: every state must come from a
+          # push by Dependabot or this app (which only pushes the validated
+          # patch above), down to the point where Dependabot (re)created the
+          # branch from scratch (branch creation, rebase or recreate, which
+          # discard foreign commits).
           provenance_ok() {
-            local sha=$1 base commit
+            local sha=$1 branch events expected type actor before after
             # Called as a condition, so "set -e" does not apply in here.
-            git fetch --quiet origin "$sha" "+refs/heads/master:refs/remotes/origin/master" || return 1
-            base=$(git merge-base origin/master "$sha") || return 1
-            if [[ -n "$(git rev-list --merges "$base..$sha")" ]]; then
-              echo "- The PR contains merge commits and needs a maintainer's approval, so it was not merged." >> "$NOTES"
-              return 1
-            fi
-            for commit in $(git rev-list "$base..$sha"); do
-              if grep -qxF "$commit" "$OWN_COMMITS"; then
-                continue
-              fi
-              if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit" \
-                --jq '"\(.author.login) \(.commit.verification.verified)"')" == "dependabot[bot] true" ]]; then
-                continue
-              fi
-              echo "- Commit $commit does not come from Dependabot or this workflow and needs a maintainer's approval, so the PR was not merged." >> "$NOTES"
-              return 1
+            branch=$(gh pr view "$PR" --json headRefName --jq .headRefName) || return 1
+            # The activity can lag behind the push for a little while.
+            for _ in 1 2 3 4 5 6; do
+              events=$(gh api --paginate \
+                "repos/$GITHUB_REPOSITORY/activity?ref=refs/heads/$branch&direction=desc&per_page=100" \
+                --jq '.[] | select(.activity_type != "branch_deletion")
+                  | [.activity_type, .actor.login, .before, .after] | @tsv') || return 1
+              [[ "$(head -n 1 <<<"$events" | cut -f 4)" == "$sha" ]] && break
+              sleep 20
             done
+            expected=$sha
+            while IFS=$'\t' read -r type actor before after; do
+              if [[ "$after" != "$expected" ]]; then
+                echo "- The push history of the branch does not lead to $sha, so the PR needs a maintainer's approval and was not merged." >> "$NOTES"
+                return 1
+              fi
+              case "$actor/$type" in
+                "dependabot[bot]/branch_creation" | "dependabot[bot]/force_push")
+                  return 0
+                  ;;
+                "dependabot[bot]/push" | "$APP_BOT/push")
+                  expected=$before
+                  ;;
+                *)
+                  echo "- $actor pushed to the branch ($type), so the PR needs a maintainer's approval and was not merged." >> "$NOTES"
+                  return 1
+                  ;;
+              esac
+            done <<<"$events"
+            echo "- The push history of the branch could not be traced back to Dependabot, so the PR needs a maintainer's approval and was not merged." >> "$NOTES"
+            return 1
+          }
+
+          # Never merge over a review that requested changes, whatever the
+          # agent decided. Checked again right before merging, because a
+          # maintainer may request changes while this step waits for CI.
+          changes_requested() {
+            if [[ "$(gh pr view "$PR" --json reviewDecision --jq .reviewDecision)" == CHANGES_REQUESTED ]]; then
+              echo "- A review requested changes, so the PR was not merged." >> "$NOTES"
+              return 0
+            fi
+            return 1
           }
 
           merged=false
           retry=false
-          # Never merge over a review that requested changes, whatever the
-          # agent decided.
-          if [[ "$(gh pr view "$PR" --json reviewDecision --jq .reviewDecision)" == CHANGES_REQUESTED ]]; then
-            echo "- A review requested changes, so the PR was not merged." >> "$NOTES"
+          if changes_requested; then
             echo "merged=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -419,6 +454,9 @@ jobs:
               echo "Head moved while waiting for checks, waiting again."
               sleep 30
               continue
+            fi
+            if changes_requested; then
+              break
             fi
             if gh pr merge "$PR" --squash "${admin[@]}" --match-head-commit "$sha"; then
               merged=true
