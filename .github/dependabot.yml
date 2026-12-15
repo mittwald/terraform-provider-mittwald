@@ -9,3 +9,27 @@ updates:
     commit-message:
       prefix: "chore"
       include: "scope"
+    # Only propose versions that have been public for a while. Compromised
+    # releases (stolen maintainer tokens) usually ship as patch versions and
+    # get yanked within hours or days; patch bumps are merged automatically
+    # (see review-dependabot-prs.yml), so they must not arrive the same day.
+    # Security updates are not affected by the cooldown.
+    cooldown:
+      default-days: 7
+      exclude:
+        # Our own API client, released almost daily; new provider features
+        # often depend on the latest version.
+        - "github.com/mittwald/api-client-go"
+
+  # Tools that workflows install at run time (OpenCode). Minor and major
+  # updates are reviewed by the agent (see review-dependabot-prs.yml).
+  - package-ecosystem: "npm"
+    directory: "/.github/tools/opencode"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    # See the gomod entry above.
+    cooldown:
+      default-days: 7
