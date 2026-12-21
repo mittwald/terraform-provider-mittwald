@@ -16,6 +16,13 @@ monthly). Do not stop to ask clarifying questions — use the judgment rules
 below, and when a call is genuinely ambiguous, leave it alone and write it up
 instead of guessing.
 
+When your prompt names a hand-over directory (as the GitHub Action does), you
+run in **hand-over mode**: you have read-only GitHub access and cannot push,
+open pull requests or open issues. Wherever this skill says to push a branch,
+open a PR or open an issue, commit to a local branch and describe the PR or
+issue in the hand-over instead (§9). Run interactively without a hand-over
+directory, push and create PRs and issues directly with `git push` and `gh`.
+
 ## 1. Inventory what to check
 
 Enumerate every resource and data source package:
@@ -239,14 +246,16 @@ more costly to review than a well-written issue.
      capability that extends what the resource can configure.
    Use your judgment per-change; when both a resource and its data source change
    together, one commit covering both is fine.
-7. Push the branch and open a PR with `gh pr create`, describing exactly which
-   API field(s) were found missing, the API type/operation they came from, and
-   why they were judged safe to add directly. Note in the PR body what
-   verification (build/vet/lint/test) was run.
+7. Push the branch and open a PR with `gh pr create` (in hand-over mode: add it
+   to the hand-over, §9), describing exactly which API field(s) were found
+   missing, the API type/operation they came from, and why they were judged
+   safe to add directly. Note in the PR body what verification
+   (build/vet/lint/test) was run.
 
 ## 7. Filing an issue for judgment-call drift
 
-For each such case, open one issue (`gh issue create`) with:
+For each such case, open one issue (`gh issue create`; in hand-over mode: add it
+to the hand-over, §9) with:
 - The resource/data source affected.
 - The API operation and type where the field was found.
 - The field name, type, and a short description of what it does (pull from the
@@ -266,3 +275,48 @@ already fixed by a prior run (check for existing open PRs/issues covering the
 same field before acting), skip re-filing and say so. Also mention in your
 summary how many fields were newly recorded in the known-drift inventory (§4),
 if any.
+
+## 9. Hand-over mode
+
+In hand-over mode (see the introduction), the workflow publishes your results
+after you finish, from what you leave behind:
+
+- **Branches:** every local branch named `audit-api-drift/<name>` (letters,
+  digits, `.`, `_` and `-` only after the slash). Create each one from the local
+  `master` branch as it was checked out (`git switch -c audit-api-drift/<name>
+  master`); do not fetch, pull, rebase onto a newer `master`, or merge. Commit
+  everything you want published; uncommitted changes are discarded.
+- **`handover.json`** in the hand-over directory, listing the PRs and issues to
+  open:
+  ```json
+  {
+    "pulls": [
+      {
+        "branch": "audit-api-drift/mittwald-app-2026-12-01",
+        "title": "fix(mittwald_app): ...",
+        "body": "pr-mittwald-app.md"
+      }
+    ],
+    "issues": [
+      {
+        "title": "mittwald_cronjob: expose ... ?",
+        "body": "issue-mittwald-cronjob.md"
+      }
+    ]
+  }
+  ```
+  `body` names a Markdown file in the same directory (letters, digits, `.`,
+  `_` and `-`, ending in `.md`). Every PR entry needs a matching branch, and
+  every branch you want published needs a PR entry. If there is nothing to
+  publish, write no `handover.json` at all.
+- **Body files:** GitHub renders single line breaks, so write each paragraph and
+  each list item of a PR or issue body on one line, however long it gets.
+
+The workflow publishes only branches whose commits sit directly on top of the
+checked-out `master`, contain no merge commits, and change nothing but Go files
+under `internal/`, Markdown files under `docs/`, Terraform files under
+`examples/` and `.agents/skills/audit-api-drift/known-drift.md`, without
+symlinks, executable files or new `//go:generate` directives. A branch that
+breaks one of these rules is not published, so never commit changes to other
+files; describe them in an issue instead. Branch names that already exist on
+GitHub are not published either, so include the date in each name.
