@@ -1,3 +1,5 @@
+## [1.16.9](https://github.com/mittwald/terraform-provider-mittwald/compare/v1.16.8...v1.16.9) (2026-12-25)
+
 ## [1.16.8](https://github.com/mittwald/terraform-provider-mittwald/compare/v1.16.7...v1.16.8) (2026-12-24)
 
 ## [1.16.7](https://github.com/mittwald/terraform-provider-mittwald/compare/v1.16.6...v1.16.7) (2026-12-23)
