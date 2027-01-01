@@ -52,7 +52,6 @@ resource "mittwald_app" "custom_php" {
   databases = [
     {
       kind    = "mysql"
-      purpose = "primary"
       id      = mittwald_mysql_database.foobar_database.id
       user_id = mittwald_mysql_database.foobar_database.user.id
     }
@@ -155,8 +154,11 @@ Required:
 
 - `id` (String) The ID of the database. Must be a full UUID.
 - `kind` (String) The kind of the database; one of `mysql` or `redis`
-- `purpose` (String) The purpose of the database; use 'primary' for the primary data storage, or 'cache' for a cache database
 - `user_id` (String) The ID of the database user that the app should use. Must be a full UUID.
+
+Optional:
+
+- `purpose` (String, Deprecated) The purpose of the database. Deprecated; this attribute has no effect and can be removed. The purpose is determined by the platform: databases that are created together with an app are `primary`, databases that are linked afterwards are `custom`.
 
 
 <a id="nestedatt--dependencies"></a>

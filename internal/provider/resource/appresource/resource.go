@@ -81,8 +81,9 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 							},
 						},
 						"purpose": schema.StringAttribute{
-							MarkdownDescription: "The purpose of the database; use 'primary' for the primary data storage, or 'cache' for a cache database",
-							Required:            true,
+							MarkdownDescription: "The purpose of the database. Deprecated; this attribute has no effect and can be removed. The purpose is determined by the platform: databases that are created together with an app are `primary`, databases that are linked afterwards are `custom`.",
+							DeprecationMessage:  "The purpose of a database is determined by the platform. This attribute has no effect and can be removed.",
+							Optional:            true,
 						},
 						"kind": schema.StringAttribute{
 							MarkdownDescription: "The kind of the database; one of `mysql` or `redis`",
@@ -245,19 +246,7 @@ func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp 
 	try.Do(appClient.UpdateAppinstallation(ctx, installation.Id, appUpdaters...))
 
 	for _, database := range databases {
-		try.DoResp(appClient.LinkDatabase(
-			ctx,
-			appclientv2.LinkDatabaseRequest{
-				AppInstallationID: data.ID.ValueString(),
-				Body: appclientv2.LinkDatabaseRequestBody{
-					DatabaseId: database.ID.ValueString(),
-					DatabaseUserIds: map[string]string{
-						"admin": database.UserID.ValueString(),
-					},
-					Purpose: appclientv2.LinkDatabaseRequestBodyPurposePrimary,
-				},
-			},
-		))
+		try.DoResp(appClient.LinkDatabase(ctx, database.ToLinkRequest(data.ID.ValueString())))
 	}
 
 	try.Do(appClient.WaitUntilAppInstallationIsReady(ctx, installation.Id))
@@ -343,17 +332,7 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 
 		if !exists {
 			tflog.Debug(ctx, "creating database link", map[string]any{"database_id": database.ID.String()})
-			try.DoResp(appClient.LinkDatabase(
-				ctx,
-				appclientv2.LinkDatabaseRequest{
-					AppInstallationID: planData.ID.ValueString(),
-					Body: appclientv2.LinkDatabaseRequestBody{
-						DatabaseId:      database.ID.ValueString(),
-						DatabaseUserIds: map[string]string{"admin": database.UserID.ValueString()},
-						Purpose:         appclientv2.LinkDatabaseRequestBodyPurpose(database.Purpose.ValueString()),
-					},
-				},
-			))
+			try.DoResp(appClient.LinkDatabase(ctx, database.ToLinkRequest(planData.ID.ValueString())))
 		}
 	}
 
