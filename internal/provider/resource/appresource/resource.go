@@ -25,6 +25,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &Resource{}
 var _ resource.ResourceWithImportState = &Resource{}
+var _ resource.ResourceWithValidateConfig = &Resource{}
 
 func New() resource.Resource {
 	return &Resource{}
@@ -81,7 +82,7 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 							},
 						},
 						"purpose": schema.StringAttribute{
-							MarkdownDescription: "The purpose of the database; use 'primary' for the primary data storage, or 'cache' for a cache database",
+							MarkdownDescription: "The purpose of the database; use `custom` for custom apps (`php`, `php-worker`, `node`, `python` and `static`) and for additional databases, or `cache` for a cache database. `primary` is reserved for the main database of managed apps like WordPress or TYPO3, and cannot be unlinked.",
 							Required:            true,
 						},
 						"kind": schema.StringAttribute{
@@ -202,6 +203,18 @@ func (r *Resource) Configure(_ context.Context, req resource.ConfigureRequest, r
 	r.client = providerutil.ClientFromProviderData(req.ProviderData, &resp.Diagnostics)
 }
 
+// ValidateConfig warns about primary databases on apps that do not have one.
+func (r *Resource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	data := ResourceModel{}
+
+	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(data.validateDatabasePurposes()...)
+}
+
 func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	data := ResourceModel{}
 	databases := make([]DatabaseModel, 0)
@@ -245,19 +258,7 @@ func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp 
 	try.Do(appClient.UpdateAppinstallation(ctx, installation.Id, appUpdaters...))
 
 	for _, database := range databases {
-		try.DoResp(appClient.LinkDatabase(
-			ctx,
-			appclientv2.LinkDatabaseRequest{
-				AppInstallationID: data.ID.ValueString(),
-				Body: appclientv2.LinkDatabaseRequestBody{
-					DatabaseId: database.ID.ValueString(),
-					DatabaseUserIds: map[string]string{
-						"admin": database.UserID.ValueString(),
-					},
-					Purpose: appclientv2.LinkDatabaseRequestBodyPurposePrimary,
-				},
-			},
-		))
+		try.DoResp(appClient.LinkDatabase(ctx, database.ToLinkRequest(data.ID.ValueString())))
 	}
 
 	try.Do(appClient.WaitUntilAppInstallationIsReady(ctx, installation.Id))
@@ -329,7 +330,9 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 		linkedDatabasesInPlanByID[database.ID.ValueString()] = database
 
 		existing, exists := linkedDatabasesInStateByID[database.ID.ValueString()]
-		if exists && !existing.Equals(&database) {
+		if exists && existing.CanBeRelinkedAs(&database) {
+			exists = false
+		} else if exists && !existing.Equals(&database) {
 			tflog.Debug(ctx, "database link changed; dropping", map[string]any{"database_id": database.ID.String()})
 			try.DoResp(appClient.UnlinkDatabase(
 				ctx,
@@ -343,17 +346,7 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 
 		if !exists {
 			tflog.Debug(ctx, "creating database link", map[string]any{"database_id": database.ID.String()})
-			try.DoResp(appClient.LinkDatabase(
-				ctx,
-				appclientv2.LinkDatabaseRequest{
-					AppInstallationID: planData.ID.ValueString(),
-					Body: appclientv2.LinkDatabaseRequestBody{
-						DatabaseId:      database.ID.ValueString(),
-						DatabaseUserIds: map[string]string{"admin": database.UserID.ValueString()},
-						Purpose:         appclientv2.LinkDatabaseRequestBodyPurpose(database.Purpose.ValueString()),
-					},
-				},
-			))
+			try.DoResp(appClient.LinkDatabase(ctx, database.ToLinkRequest(planData.ID.ValueString())))
 		}
 	}
 

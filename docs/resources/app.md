@@ -52,7 +52,7 @@ resource "mittwald_app" "custom_php" {
   databases = [
     {
       kind    = "mysql"
-      purpose = "primary"
+      purpose = "custom"
       id      = mittwald_mysql_database.foobar_database.id
       user_id = mittwald_mysql_database.foobar_database.user.id
     }
@@ -155,7 +155,7 @@ Required:
 
 - `id` (String) The ID of the database. Must be a full UUID.
 - `kind` (String) The kind of the database; one of `mysql` or `redis`
-- `purpose` (String) The purpose of the database; use 'primary' for the primary data storage, or 'cache' for a cache database
+- `purpose` (String) The purpose of the database; use `custom` for custom apps (`php`, `php-worker`, `node`, `python` and `static`) and for additional databases, or `cache` for a cache database. `primary` is reserved for the main database of managed apps like WordPress or TYPO3, and cannot be unlinked.
 - `user_id` (String) The ID of the database user that the app should use. Must be a full UUID.
 
 
