@@ -232,6 +232,8 @@ func (m *ResourceModel) FromAPIModel(ctx context.Context, appInstallation *appv2
 			databases = append(databases, model)
 		}
 
+		keepKnownPurposes(databases, m.Databases)
+
 		databaseModels, d := types.SetValueFrom(ctx, &databaseModelAttrType, databases)
 		res.Append(d...)
 

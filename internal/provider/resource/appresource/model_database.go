@@ -1,11 +1,7 @@
 package appresource
 
 import (
-	"fmt"
-
 	"github.com/hashicorp/terraform-plugin-framework/attr"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/mittwald/api-client-go/mittwaldv2/generated/clients/appclientv2"
 )
@@ -26,64 +22,51 @@ type DatabaseModel struct {
 	Purpose types.String `tfsdk:"purpose"`
 }
 
+// Equals reports whether both models describe the same database link. The purpose
+// is ignored, since it is deprecated and cannot be changed.
 func (m *DatabaseModel) Equals(other *DatabaseModel) bool {
 	return m.ID.Equal(other.ID) &&
 		m.Kind.Equal(other.Kind) &&
-		m.UserID.Equal(other.UserID) &&
-		m.Purpose.Equal(other.Purpose)
+		m.UserID.Equal(other.UserID)
 }
 
-// CanBeRelinkedAs reports whether the link can be changed by linking the
-// database again, without unlinking it first. This is the case when the purpose
-// changes; the API replaces the existing link then. Unlinking is not an option,
-// since the API refuses to unlink primary databases.
-func (m *DatabaseModel) CanBeRelinkedAs(other *DatabaseModel) bool {
-	return m.ID.Equal(other.ID) &&
-		m.Kind.Equal(other.Kind) &&
-		!m.Purpose.Equal(other.Purpose)
-}
-
+// ToLinkRequest builds the request for linking the database to an app. The
+// purpose is always "custom": "primary" is reserved for databases that the
+// platform creates together with an app, and cannot be unlinked.
 func (m *DatabaseModel) ToLinkRequest(appInstallationID string) appclientv2.LinkDatabaseRequest {
 	return appclientv2.LinkDatabaseRequest{
 		AppInstallationID: appInstallationID,
 		Body: appclientv2.LinkDatabaseRequestBody{
 			DatabaseId:      m.ID.ValueString(),
 			DatabaseUserIds: map[string]string{"admin": m.UserID.ValueString()},
-			Purpose:         appclientv2.LinkDatabaseRequestBodyPurpose(m.Purpose.ValueString()),
+			Purpose:         appclientv2.LinkDatabaseRequestBodyPurposeCustom,
 		},
 	}
 }
 
-// appsWithoutPrimaryDatabase are the custom apps, for which a database should
-// never be linked with the purpose "primary".
-var appsWithoutPrimaryDatabase = map[string]struct{}{
-	"static":     {},
-	"php":        {},
-	"php-worker": {},
-	"node":       {},
-	"python":     {},
-}
+// keepKnownPurposes replaces the purposes of the given databases with those from
+// the previous plan or state. The purpose is deprecated and has no effect, so a
+// configured value must not lead to a difference, even if the actual purpose is
+// another one. Databases that were not known before keep their actual purpose.
+func keepKnownPurposes(databases []DatabaseModel, previous types.Set) {
+	purposes := make(map[string]types.String)
 
-func (m *ResourceModel) validateDatabasePurposes() (res diag.Diagnostics) {
-	if _, ok := appsWithoutPrimaryDatabase[m.App.ValueString()]; !ok {
-		return
-	}
-
-	for _, element := range m.Databases.Elements() {
+	for _, element := range previous.Elements() {
 		object, ok := element.(types.Object)
-		if !ok || object.IsNull() || object.IsUnknown() {
+		if !ok {
 			continue
 		}
 
-		if purpose, ok := object.Attributes()["purpose"].(types.String); ok && purpose.ValueString() == string(appclientv2.LinkDatabaseRequestBodyPurposePrimary) {
-			res.AddAttributeWarning(
-				path.Root("databases"),
-				"custom apps do not have a primary database",
-				fmt.Sprintf("The app %q is a custom app, which does not have a primary database. A database that is linked with the purpose \"primary\" cannot be unlinked in mStudio. Use the purpose \"custom\" instead.", m.App.ValueString()),
-			)
-			return
+		id, idOK := object.Attributes()["id"].(types.String)
+		purpose, purposeOK := object.Attributes()["purpose"].(types.String)
+		if idOK && purposeOK && !purpose.IsUnknown() {
+			purposes[id.ValueString()] = purpose
 		}
 	}
 
-	return
+	for i := range databases {
+		if purpose, ok := purposes[databases[i].ID.ValueString()]; ok {
+			databases[i].Purpose = purpose
+		}
+	}
 }

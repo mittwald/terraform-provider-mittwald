@@ -25,7 +25,6 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &Resource{}
 var _ resource.ResourceWithImportState = &Resource{}
-var _ resource.ResourceWithValidateConfig = &Resource{}
 
 func New() resource.Resource {
 	return &Resource{}
@@ -82,8 +81,9 @@ func (r *Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *res
 							},
 						},
 						"purpose": schema.StringAttribute{
-							MarkdownDescription: "The purpose of the database; use `custom` for custom apps (`php`, `php-worker`, `node`, `python` and `static`) and for additional databases, or `cache` for a cache database. `primary` is reserved for the main database of managed apps like WordPress or TYPO3, and cannot be unlinked.",
-							Required:            true,
+							MarkdownDescription: "The purpose of the database. Deprecated; this attribute has no effect and can be removed. The purpose is determined by the platform: databases that are created together with an app are `primary`, databases that are linked afterwards are `custom`.",
+							DeprecationMessage:  "The purpose of a database is determined by the platform. This attribute has no effect and can be removed.",
+							Optional:            true,
 						},
 						"kind": schema.StringAttribute{
 							MarkdownDescription: "The kind of the database; one of `mysql` or `redis`",
@@ -203,18 +203,6 @@ func (r *Resource) Configure(_ context.Context, req resource.ConfigureRequest, r
 	r.client = providerutil.ClientFromProviderData(req.ProviderData, &resp.Diagnostics)
 }
 
-// ValidateConfig warns about primary databases on apps that do not have one.
-func (r *Resource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
-	data := ResourceModel{}
-
-	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	resp.Diagnostics.Append(data.validateDatabasePurposes()...)
-}
-
 func (r *Resource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	data := ResourceModel{}
 	databases := make([]DatabaseModel, 0)
@@ -330,9 +318,7 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 		linkedDatabasesInPlanByID[database.ID.ValueString()] = database
 
 		existing, exists := linkedDatabasesInStateByID[database.ID.ValueString()]
-		if exists && existing.CanBeRelinkedAs(&database) {
-			exists = false
-		} else if exists && !existing.Equals(&database) {
+		if exists && !existing.Equals(&database) {
 			tflog.Debug(ctx, "database link changed; dropping", map[string]any{"database_id": database.ID.String()})
 			try.DoResp(appClient.UnlinkDatabase(
 				ctx,
